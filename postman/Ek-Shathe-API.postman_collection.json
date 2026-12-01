@@ -1,13 +1,13 @@
 {
   "info": {
     "name": "Ek Shathe API",
-    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026).",
+    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
       "name": "Auth",
-      "description": "Authentication endpoints",
+      "description": "Authentication endpoints Login/register/refresh are limited to 5 requests per 15 minutes per IP (HTTP 429).",
       "item": [
         {
           "name": "Register",
@@ -40,7 +40,8 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"postman.user@example.com\",\n  \"password\": \"secret123\"\n}"
-            }
+            },
+            "description": "Stricter auth rate limit (5 / 15 min). Exceeding returns 429 with RateLimit-* headers."
           },
           "event": [
             {

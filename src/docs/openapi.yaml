@@ -1,7 +1,14 @@
 openapi: 3.0.3
 info:
   title: Ek-Shathe API
-  description: Trip discovery and shared expenses — auth, trips, expenses, settlements
+  description: |
+    Trip discovery and shared expenses — auth, trips, expenses, settlements.
+
+    Rate limiting (in-memory per process):
+    - All `/api/*` routes: 100 requests / 15 minutes per client IP.
+    - Auth `login`, `register`, and `refresh`: 5 requests / 15 minutes per client IP.
+    Exceeding a limit returns HTTP 429 with the standard error envelope.
+    Set `CORS_ORIGINS` (comma-separated) for browser clients; Helmet security headers are enabled.
   version: 1.0.0
 servers:
   - url: http://localhost:5050
@@ -45,6 +52,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: Too many requests (rate limit exceeded)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/auth/login:
     post:
       tags: [Auth]
@@ -77,6 +90,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: Too many requests (rate limit exceeded)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/auth/refresh:
     post:
       tags: [Auth]
@@ -102,6 +121,12 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           description: Invalid, expired, or reused refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
