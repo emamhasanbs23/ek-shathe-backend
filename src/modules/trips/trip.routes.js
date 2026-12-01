@@ -61,4 +61,10 @@ router.patch(
   tripController.updateStatus
 );
 
+router.post(
+  "/:tripId/complete",
+  validate({ params: tripIdParams }),
+  tripController.complete
+);
+
 module.exports = router;

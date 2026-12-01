@@ -1,4 +1,13 @@
-const { sequelize, Trip, TripMember, JoinRequest } = require("../../models");
+const {
+  sequelize,
+  Trip,
+  TripMember,
+  JoinRequest,
+  User,
+  SettlementSnapshot,
+  Settlement,
+  SettlementPayment,
+} = require("../../models");
 const AppError = require("../../common/AppError");
 
 const emptyToNull = (value) => {
@@ -34,12 +43,18 @@ const toTripDto = (trip, memberCount) => {
   };
 };
 
+const userNameFrom = (plain) => {
+  if (plain.user && plain.user.name) return plain.user.name;
+  return null;
+};
+
 const toJoinRequestDto = (request) => {
   const plain = typeof request.toJSON === "function" ? request.toJSON() : request;
   return {
     id: plain.id,
     tripId: plain.tripId,
     userId: plain.userId,
+    userName: userNameFrom(plain),
     message: plain.message ?? null,
     status: plain.status,
     decidedAt: plain.decidedAt ?? null,
@@ -55,12 +70,19 @@ const toMemberDto = (member) => {
     id: plain.id,
     tripId: plain.tripId,
     userId: plain.userId,
+    userName: userNameFrom(plain),
     role: plain.role,
     status: plain.status,
     joinedAt: plain.joinedAt,
     createdAt: plain.createdAt,
     updatedAt: plain.updatedAt,
   };
+};
+
+const userInclude = {
+  model: User,
+  as: "user",
+  attributes: ["id", "name"],
 };
 
 const assertOrganizer = (trip, userId) => {
@@ -188,6 +210,7 @@ const createJoinRequest = async ({ tripId, userId, message }) => {
     status: "PENDING",
   });
 
+  await request.reload({ include: [userInclude] });
   return toJoinRequestDto(request);
 };
 
@@ -200,6 +223,7 @@ const listJoinRequests = async ({ tripId, userId, status }) => {
 
   const requests = await JoinRequest.findAll({
     where,
+    include: [userInclude],
     order: [["createdAt", "DESC"]],
   });
 
@@ -267,6 +291,9 @@ const acceptJoinRequest = async ({ tripId, requestId, userId }) =>
       { transaction: t }
     );
 
+    await member.reload({ include: [userInclude], transaction: t });
+    await request.reload({ include: [userInclude], transaction: t });
+
     const newCount = memberCount + 1;
     return {
       request: toJoinRequestDto(request),
@@ -315,6 +342,7 @@ const listMembers = async (tripId) => {
 
   const members = await TripMember.findAll({
     where: { tripId, status: "ACTIVE" },
+    include: [userInclude],
     order: [
       ["role", "ASC"],
       ["joinedAt", "ASC"],
@@ -335,10 +363,59 @@ const updateTripStatus = async ({ tripId, userId, status }) => {
     throw new AppError("Invalid status transition", 409);
   }
 
-  await trip.update({ status });
   const memberCount = await countActiveMembers(trip.id);
+  if (status === "STARTED" && memberCount < 2) {
+    throw new AppError(
+      "At least 2 members are required to start a trip",
+      409
+    );
+  }
+
+  await trip.update({ status });
   return toTripDto(trip, memberCount);
 };
+
+const completeTrip = async ({ tripId, userId }) =>
+  sequelize.transaction(async (t) => {
+    const trip = await findTripOrThrow(tripId, {
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+    assertOrganizer(trip, userId);
+
+    if (trip.status !== "SETTLING") {
+      throw new AppError("Only SETTLING trips can be completed", 409);
+    }
+
+    const snapshot = await SettlementSnapshot.findOne({
+      where: { tripId, status: "ACTIVE" },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!snapshot) {
+      throw new AppError("No active settlement snapshot found", 409);
+    }
+
+    const settlements = await Settlement.findAll({
+      where: { snapshotId: snapshot.id },
+      include: [{ model: SettlementPayment, as: "payment" }],
+      transaction: t,
+    });
+    const allConfirmed = settlements.every(
+      (s) => s.payment && s.payment.status === "CONFIRMED"
+    );
+    if (!allConfirmed) {
+      throw new AppError(
+        "All settlement payments must be CONFIRMED before completing the trip",
+        409
+      );
+    }
+
+    await trip.update({ status: "COMPLETED" }, { transaction: t });
+    const memberCount = await countActiveMembers(trip.id, t);
+    return toTripDto(trip, memberCount);
+  });
 
 module.exports = {
   createTrip,
@@ -351,4 +428,5 @@ module.exports = {
   rejectJoinRequest,
   listMembers,
   updateTripStatus,
+  completeTrip,
 };

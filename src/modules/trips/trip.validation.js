@@ -9,9 +9,27 @@ const requestIdParams = Joi.object({
   requestId: Joi.number().integer().positive().required(),
 });
 
+const utcDateOnly = (value) => {
+  const d = new Date(value);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+};
+
+const startOfTodayUtc = () => {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+};
+
 const createTripSchema = Joi.object({
   destination: Joi.string().trim().min(1).max(150).required(),
-  startDate: Joi.date().iso().required(),
+  startDate: Joi.date()
+    .iso()
+    .required()
+    .custom((value, helpers) => {
+      if (utcDateOnly(value) < startOfTodayUtc()) {
+        return helpers.message('"startDate" must not be before today');
+      }
+      return value;
+    }),
   endDate: Joi.date().iso().min(Joi.ref("startDate")).required(),
   capacity: Joi.number().integer().min(2).required(),
   title: Joi.string().trim().max(150).allow("", null),

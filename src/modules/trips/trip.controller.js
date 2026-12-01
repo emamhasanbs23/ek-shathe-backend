@@ -114,6 +114,18 @@ const updateStatus = async (req, res, next) => {
   }
 };
 
+const complete = async (req, res, next) => {
+  try {
+    const data = await tripService.completeTrip({
+      tripId: req.params.tripId,
+      userId: req.user.id,
+    });
+    return sendSuccess(res, data, 200, "Trip completed");
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   create,
   listMine,
@@ -125,4 +137,5 @@ module.exports = {
   rejectJoinRequest,
   listMembers,
   updateStatus,
+  complete,
 };

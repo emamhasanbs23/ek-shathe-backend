@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ek-Shathe API
-  description: Trip discovery and shared expenses — auth and trip management
+  description: Trip discovery and shared expenses — auth, trips, expenses, settlements
   version: 1.0.0
 servers:
   - url: http://localhost:5050
@@ -9,6 +9,8 @@ servers:
 tags:
   - name: Auth
   - name: Trips
+  - name: Expenses
+  - name: Settlements
 paths:
   /api/v1/auth/register:
     post:
@@ -393,7 +395,7 @@ paths:
   /api/v1/trips/{tripId}/status:
     patch:
       tags: [Trips]
-      summary: Update trip status (organizer only)
+      summary: Update trip status (organizer; OPEN → STARTED or CANCELLED only)
       security:
         - bearerAuth: []
       parameters:
@@ -418,11 +420,250 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '409':
-          description: Invalid transition
+          description: Invalid transition, or fewer than 2 members when starting
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/complete:
+    post:
+      tags: [Trips]
+      summary: Complete trip after all settlement payments are CONFIRMED (organizer; SETTLING → COMPLETED)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Trip completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripSuccessEnvelope'
+        '403':
+          description: Not organizer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Trip not SETTLING or payments not all CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/balances:
+    get:
+      tags: [Expenses]
+      summary: Derived per-member balances (poisha)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Balance list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalanceListSuccessEnvelope'
+  /api/v1/trips/{tripId}/expenses:
+    get:
+      tags: [Expenses]
+      summary: List trip expenses
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Expense list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseListSuccessEnvelope'
+    post:
+      tags: [Expenses]
+      summary: Create expense (STARTED + unlocked)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseSuccessEnvelope'
+        '409':
+          description: Trip not STARTED or ledger locked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/expenses/{expenseId}:
+    get:
+      tags: [Expenses]
+      summary: Get expense detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/ExpenseId'
+      responses:
+        '200':
+          description: Expense detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseSuccessEnvelope'
+    patch:
+      tags: [Expenses]
+      summary: Update expense (creator or organizer)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/ExpenseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExpenseRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseSuccessEnvelope'
+    delete:
+      tags: [Expenses]
+      summary: Delete expense (creator or organizer)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/ExpenseId'
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/expenses/{expenseId}/adjustments:
+    get:
+      tags: [Expenses]
+      summary: List adjustments for an expense
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/ExpenseId'
+      responses:
+        '200':
+          description: Adjustments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjustmentListSuccessEnvelope'
+    post:
+      tags: [Expenses]
+      summary: Add adjustment (creator or organizer)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/ExpenseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAdjustmentRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdjustmentSuccessEnvelope'
+  /api/v1/trips/{tripId}/settlements:
+    get:
+      tags: [Settlements]
+      summary: Get active settlement snapshot (null if none)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Snapshot or null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementSnapshotSuccessEnvelope'
+    post:
+      tags: [Settlements]
+      summary: End trip & settle (organizer; STARTED → SETTLING; locks ledger)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '201':
+          description: Generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementSnapshotSuccessEnvelope'
+        '409':
+          description: Already settled, trip not STARTED, or ledger locked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/settlements/{settlementId}/mark-paid:
+    post:
+      tags: [Settlements]
+      summary: Mark settlement transfer as paid (payer)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/SettlementId'
+      responses:
+        '200':
+          description: Marked paid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementSuccessEnvelope'
+  /api/v1/trips/{tripId}/settlements/{settlementId}/confirm:
+    post:
+      tags: [Settlements]
+      summary: Confirm received payment (receiver)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/SettlementId'
+      responses:
+        '200':
+          description: Confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementSuccessEnvelope'
 components:
   securitySchemes:
     bearerAuth:
@@ -438,6 +679,18 @@ components:
         type: integer
     RequestId:
       name: requestId
+      in: path
+      required: true
+      schema:
+        type: integer
+    ExpenseId:
+      name: expenseId
+      in: path
+      required: true
+      schema:
+        type: integer
+    SettlementId:
+      name: settlementId
       in: path
       required: true
       schema:
@@ -553,9 +806,11 @@ components:
         startDate:
           type: string
           format: date
+          description: Must be today or a future date (UTC calendar day)
         endDate:
           type: string
           format: date
+          description: Must be on or after startDate
         capacity:
           type: integer
           minimum: 2
@@ -612,7 +867,7 @@ components:
           type: integer
         status:
           type: string
-          enum: [OPEN, STARTED, CANCELLED]
+          enum: [OPEN, STARTED, SETTLING, COMPLETED, CANCELLED]
         memberCount:
           type: integer
         seatsLeft:
@@ -632,6 +887,9 @@ components:
           type: integer
         userId:
           type: integer
+        userName:
+          type: string
+          nullable: true
         message:
           type: string
           nullable: true
@@ -660,6 +918,9 @@ components:
           type: integer
         userId:
           type: integer
+        userName:
+          type: string
+          nullable: true
         role:
           type: string
           enum: [ORGANIZER, MEMBER]
@@ -752,3 +1013,248 @@ components:
                   type: integer
                 status:
                   type: string
+    CreateExpenseRequest:
+      type: object
+      required: [title, amount, paidBy, type]
+      properties:
+        title:
+          type: string
+        amount:
+          oneOf:
+            - type: integer
+            - type: string
+          description: Positive integer poisha
+        paidBy:
+          type: integer
+        type:
+          type: string
+          enum: [SHARED, PERSONAL]
+        participantUserIds:
+          type: array
+          items:
+            type: integer
+          description: Required for SHARED
+        category:
+          type: string
+          nullable: true
+    UpdateExpenseRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        category:
+          type: string
+          nullable: true
+        amount:
+          oneOf:
+            - type: integer
+            - type: string
+        paidBy:
+          type: integer
+        type:
+          type: string
+          enum: [SHARED, PERSONAL]
+        participantUserIds:
+          type: array
+          items:
+            type: integer
+    CreateAdjustmentRequest:
+      type: object
+      required: [amount, reason]
+      properties:
+        amount:
+          oneOf:
+            - type: integer
+            - type: string
+          description: Non-zero signed poisha
+        reason:
+          type: string
+    ExpenseParticipant:
+      type: object
+      properties:
+        id:
+          type: integer
+        expenseId:
+          type: integer
+        userId:
+          type: integer
+        shareAmount:
+          type: string
+    Expense:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        createdBy:
+          type: integer
+        paidBy:
+          type: integer
+        title:
+          type: string
+        amount:
+          type: string
+        type:
+          type: string
+        category:
+          type: string
+          nullable: true
+        status:
+          type: string
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseParticipant'
+    ExpenseAdjustment:
+      type: object
+      properties:
+        id:
+          type: integer
+        expenseId:
+          type: integer
+        tripId:
+          type: integer
+        createdBy:
+          type: integer
+        amount:
+          type: string
+        reason:
+          type: string
+    BalanceRow:
+      type: object
+      properties:
+        userId:
+          type: integer
+        totalPaid:
+          type: string
+        totalOwed:
+          type: string
+        net:
+          type: string
+    SettlementPayment:
+      type: object
+      properties:
+        id:
+          type: integer
+        settlementId:
+          type: integer
+        amount:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, MARKED_PAID, CONFIRMED]
+        markedPaidAt:
+          type: string
+          format: date-time
+          nullable: true
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: integer
+        snapshotId:
+          type: integer
+        tripId:
+          type: integer
+        fromUserId:
+          type: integer
+        toUserId:
+          type: integer
+        amount:
+          type: string
+        payment:
+          $ref: '#/components/schemas/SettlementPayment'
+    SettlementSnapshot:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        generatedBy:
+          type: integer
+        status:
+          type: string
+        balances:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceRow'
+        generatedAt:
+          type: string
+          format: date-time
+        settlements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Settlement'
+        allPaymentsConfirmed:
+          type: boolean
+    ExpenseSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Expense'
+    ExpenseListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
+    AdjustmentSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ExpenseAdjustment'
+    AdjustmentListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpenseAdjustment'
+    BalanceListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceRow'
+    SettlementSnapshotSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SettlementSnapshot'
+    SettlementSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Settlement'
