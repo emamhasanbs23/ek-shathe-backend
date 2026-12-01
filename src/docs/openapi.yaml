@@ -9,6 +9,10 @@ info:
     - Auth `login`, `register`, and `refresh`: 5 requests / 15 minutes per client IP.
     Exceeding a limit returns HTTP 429 with the standard error envelope.
     Set `CORS_ORIGINS` (comma-separated) for browser clients; Helmet security headers are enabled.
+
+    Caching (optional Redis via `REDIS_URL`): `GET /api/v1/trips/{tripId}` and
+    `GET /api/v1/trips/discover` may be served from cache (TTLs 300s / 60s).
+    PostgreSQL remains authoritative; the API starts even if Redis is unavailable.
   version: 1.0.0
 servers:
   - url: http://localhost:5050
@@ -215,7 +219,7 @@ paths:
   /api/v1/trips/discover:
     get:
       tags: [Trips]
-      summary: List OPEN trips with seats remaining
+      summary: List OPEN trips with seats remaining (may be Redis-cached)
       security:
         - bearerAuth: []
       responses:
@@ -234,7 +238,7 @@ paths:
   /api/v1/trips/{tripId}:
     get:
       tags: [Trips]
-      summary: Get trip detail
+      summary: Get trip by id (may be Redis-cached)
       security:
         - bearerAuth: []
       parameters:

@@ -9,6 +9,15 @@ const {
   SettlementPayment,
 } = require("../../models");
 const AppError = require("../../common/AppError");
+const {
+  TRIP_TTL_SECONDS,
+  DISCOVER_TTL_SECONDS,
+  tripKey,
+  DISCOVER_KEY,
+  cacheGet,
+  cacheSet,
+  invalidateTripCaches,
+} = require("../../utils/cache.util");
 
 const emptyToNull = (value) => {
   if (value === undefined || value === null) return null;
@@ -108,8 +117,8 @@ const createTrip = async ({
   title,
   description,
   origin,
-}) =>
-  sequelize.transaction(async (t) => {
+}) => {
+  const dto = await sequelize.transaction(async (t) => {
     const trip = await Trip.create(
       {
         destination,
@@ -138,6 +147,9 @@ const createTrip = async ({
 
     return toTripDto(trip, 1);
   });
+  await invalidateTripCaches(dto.id);
+  return dto;
+};
 
 const listMine = async (userId) => {
   const memberships = await TripMember.findAll({
@@ -156,6 +168,9 @@ const listMine = async (userId) => {
 };
 
 const discover = async () => {
+  const cached = await cacheGet(DISCOVER_KEY);
+  if (cached) return cached;
+
   const trips = await Trip.findAll({
     where: { status: "OPEN" },
     order: [["createdAt", "DESC"]],
@@ -168,13 +183,20 @@ const discover = async () => {
       result.push(toTripDto(trip, memberCount));
     }
   }
+  await cacheSet(DISCOVER_KEY, result, DISCOVER_TTL_SECONDS);
   return result;
 };
 
 const getTripById = async (tripId) => {
+  const key = tripKey(tripId);
+  const cached = await cacheGet(key);
+  if (cached) return cached;
+
   const trip = await findTripOrThrow(tripId);
   const memberCount = await countActiveMembers(trip.id);
-  return toTripDto(trip, memberCount);
+  const dto = toTripDto(trip, memberCount);
+  await cacheSet(key, dto, TRIP_TTL_SECONDS);
+  return dto;
 };
 
 const createJoinRequest = async ({ tripId, userId, message }) => {
@@ -230,8 +252,8 @@ const listJoinRequests = async ({ tripId, userId, status }) => {
   return requests.map(toJoinRequestDto);
 };
 
-const acceptJoinRequest = async ({ tripId, requestId, userId }) =>
-  sequelize.transaction(async (t) => {
+const acceptJoinRequest = async ({ tripId, requestId, userId }) => {
+  const result = await sequelize.transaction(async (t) => {
     const trip = await Trip.findByPk(tripId, {
       transaction: t,
       lock: t.LOCK.UPDATE,
@@ -307,6 +329,9 @@ const acceptJoinRequest = async ({ tripId, requestId, userId }) =>
       },
     };
   });
+  await invalidateTripCaches(tripId);
+  return result;
+};
 
 const rejectJoinRequest = async ({ tripId, requestId, userId }) =>
   sequelize.transaction(async (t) => {
@@ -372,11 +397,13 @@ const updateTripStatus = async ({ tripId, userId, status }) => {
   }
 
   await trip.update({ status });
-  return toTripDto(trip, memberCount);
+  const dto = toTripDto(trip, memberCount);
+  await invalidateTripCaches(tripId);
+  return dto;
 };
 
-const completeTrip = async ({ tripId, userId }) =>
-  sequelize.transaction(async (t) => {
+const completeTrip = async ({ tripId, userId }) => {
+  const dto = await sequelize.transaction(async (t) => {
     const trip = await findTripOrThrow(tripId, {
       transaction: t,
       lock: t.LOCK.UPDATE,
@@ -416,6 +443,9 @@ const completeTrip = async ({ tripId, userId }) =>
     const memberCount = await countActiveMembers(trip.id, t);
     return toTripDto(trip, memberCount);
   });
+  await invalidateTripCaches(tripId);
+  return dto;
+};
 
 module.exports = {
   createTrip,

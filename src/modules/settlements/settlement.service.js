@@ -12,6 +12,7 @@ const {
   assertActiveMember,
   assertLedgerUnlocked,
 } = require("../../utils/tripAccess.util");
+const { invalidateTripCaches } = require("../../utils/cache.util");
 
 const buildTransfers = (balances) => {
   const debtors = balances
@@ -104,8 +105,8 @@ const toSnapshotDto = (snapshot, settlements = []) => {
   };
 };
 
-const generateSettlement = async ({ tripId, userId }) =>
-  sequelize.transaction(async (t) => {
+const generateSettlement = async ({ tripId, userId }) => {
+  const snapshotDto = await sequelize.transaction(async (t) => {
     const trip = await getTripOrThrow(tripId, {
       transaction: t,
       lock: t.LOCK.UPDATE,
@@ -171,6 +172,9 @@ const generateSettlement = async ({ tripId, userId }) =>
 
     return toSnapshotDto(snapshot, settlements);
   });
+  await invalidateTripCaches(tripId);
+  return snapshotDto;
+};
 
 const getSettlement = async ({ tripId, userId }) => {
   await getTripOrThrow(tripId);

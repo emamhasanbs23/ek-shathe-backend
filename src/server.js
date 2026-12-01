@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const sequelize = require("./config/database");
 require("./models");
+const { connectRedis } = require("./config/redis");
 const { createApp } = require("./app");
 
 const PORT = Number(process.env.PORT) || 5050;
@@ -13,6 +14,8 @@ const startServer = async () => {
 
     await sequelize.sync({ alter: true });
     console.log("Database tables synchronized.");
+
+    await connectRedis();
 
     const app = createApp();
     app.listen(PORT, () => {

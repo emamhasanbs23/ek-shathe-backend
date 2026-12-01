@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ek Shathe API",
-    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers).",
+    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers). Trip GET and discover may use Redis cache (REDIS_URL).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -186,7 +186,8 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/trips/discover"
+            "url": "{{baseUrl}}/api/v1/trips/discover",
+            "description": "May be served from Redis cache."
           }
         },
         {
@@ -199,7 +200,8 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}"
+            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}",
+            "description": "May be served from Redis cache."
           }
         },
         {
