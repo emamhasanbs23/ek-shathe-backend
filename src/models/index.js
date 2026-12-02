@@ -10,6 +10,7 @@ const ExpenseAdjustment = require("./expenseAdjustment.model");
 const SettlementSnapshot = require("./settlementSnapshot.model");
 const Settlement = require("./settlement.model");
 const SettlementPayment = require("./settlementPayment.model");
+const Notification = require("./notification.model");
 
 User.hasMany(RefreshToken, {
   foreignKey: "userId",
@@ -76,6 +77,15 @@ SettlementPayment.belongsTo(Settlement, {
   as: "settlement",
 });
 
+User.hasMany(Notification, {
+  foreignKey: "userId",
+  as: "notifications",
+  onDelete: "CASCADE",
+});
+Notification.belongsTo(User, { foreignKey: "userId", as: "user" });
+Trip.hasMany(Notification, { foreignKey: "tripId", as: "notifications" });
+Notification.belongsTo(Trip, { foreignKey: "tripId", as: "trip" });
+
 module.exports = {
   sequelize,
   User,
@@ -89,4 +99,5 @@ module.exports = {
   SettlementSnapshot,
   Settlement,
   SettlementPayment,
+  Notification,
 };

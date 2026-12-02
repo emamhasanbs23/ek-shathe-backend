@@ -20,6 +20,7 @@ const {
   assertCreatorOrOrganizer,
 } = require("../../utils/tripAccess.util");
 const { computeTripBalances } = require("../../utils/balance.util");
+const { enqueueNotification } = require("../../queues/enqueueNotification");
 
 const emptyToNull = (value) => {
   if (value === undefined || value === null) return null;
@@ -110,8 +111,8 @@ const createExpense = async ({
   type,
   participantUserIds,
   category,
-}) =>
-  sequelize.transaction(async (t) => {
+}) => {
+  const dto = await sequelize.transaction(async (t) => {
     const trip = await getTripOrThrow(tripId, { transaction: t });
     await assertActiveMember(tripId, userId, t);
     assertTripStarted(trip);
@@ -157,6 +158,14 @@ const createExpense = async ({
 
     return toExpenseDto(expense, createdParticipants);
   });
+  await enqueueNotification({
+    type: "EXPENSE_CREATED",
+    tripId,
+    actorUserId: userId,
+    meta: { expenseTitle: dto.title },
+  });
+  return dto;
+};
 
 const listExpenses = async ({ tripId, userId }) => {
   await getTripOrThrow(tripId);

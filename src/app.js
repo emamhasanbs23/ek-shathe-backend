@@ -8,6 +8,7 @@ const authRoutes = require("./modules/auth/auth.routes");
 const tripRoutes = require("./modules/trips/trip.routes");
 const expenseRoutes = require("./modules/expenses/expense.routes");
 const settlementRoutes = require("./modules/settlements/settlement.routes");
+const notificationRoutes = require("./modules/notifications/notification.routes");
 
 const parseCorsOrigins = (value) => {
   if (!value || typeof value !== "string") return [];
@@ -42,6 +43,7 @@ const createApp = () => {
   app.use("/api/v1/trips", tripRoutes);
   app.use("/api/v1/trips/:tripId", expenseRoutes);
   app.use("/api/v1/trips/:tripId", settlementRoutes);
+  app.use("/api/v1/notifications", notificationRoutes);
 
   app.use(errorHandler);
   return app;

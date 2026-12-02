@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ek Shathe API",
-    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers). Trip GET and discover may use Redis cache (REDIS_URL).",
+    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers). Trip GET and discover may use Redis cache (REDIS_URL). In-app notifications need Redis + `npm run worker`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -583,6 +583,63 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/settlements/{{settlementId}}/confirm"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "Unread Count",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/unread-count"
+          }
+        },
+        {
+          "name": "Mark Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read"
+          }
+        },
+        {
+          "name": "Mark All Read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/read-all"
           }
         }
       ]

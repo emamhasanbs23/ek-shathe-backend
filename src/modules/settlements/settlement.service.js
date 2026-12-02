@@ -13,6 +13,7 @@ const {
   assertLedgerUnlocked,
 } = require("../../utils/tripAccess.util");
 const { invalidateTripCaches } = require("../../utils/cache.util");
+const { enqueueNotification } = require("../../queues/enqueueNotification");
 
 const buildTransfers = (balances) => {
   const debtors = balances
@@ -173,6 +174,11 @@ const generateSettlement = async ({ tripId, userId }) => {
     return toSnapshotDto(snapshot, settlements);
   });
   await invalidateTripCaches(tripId);
+  await enqueueNotification({
+    type: "TRIP_SETTLING",
+    tripId,
+    actorUserId: userId,
+  });
   return snapshotDto;
 };
 
@@ -220,8 +226,8 @@ const assertTripSettling = (trip) => {
   }
 };
 
-const markPaid = async ({ tripId, settlementId, userId }) =>
-  sequelize.transaction(async (t) => {
+const markPaid = async ({ tripId, settlementId, userId }) => {
+  const dto = await sequelize.transaction(async (t) => {
     const trip = await getTripOrThrow(tripId, { transaction: t });
     assertTripSettling(trip);
     await assertActiveMember(tripId, userId, t);
@@ -253,9 +259,17 @@ const markPaid = async ({ tripId, settlementId, userId }) =>
     );
     return toSettlementDto(refreshed);
   });
+  await enqueueNotification({
+    type: "PAYMENT_MARKED_PAID",
+    tripId,
+    actorUserId: userId,
+    meta: { targetUserId: dto.toUserId },
+  });
+  return dto;
+};
 
-const confirmPayment = async ({ tripId, settlementId, userId }) =>
-  sequelize.transaction(async (t) => {
+const confirmPayment = async ({ tripId, settlementId, userId }) => {
+  const dto = await sequelize.transaction(async (t) => {
     const trip = await getTripOrThrow(tripId, { transaction: t });
     assertTripSettling(trip);
     await assertActiveMember(tripId, userId, t);
@@ -293,6 +307,14 @@ const confirmPayment = async ({ tripId, settlementId, userId }) =>
     );
     return toSettlementDto(refreshed);
   });
+  await enqueueNotification({
+    type: "PAYMENT_CONFIRMED",
+    tripId,
+    actorUserId: userId,
+    meta: { targetUserId: dto.fromUserId },
+  });
+  return dto;
+};
 
 module.exports = {
   generateSettlement,

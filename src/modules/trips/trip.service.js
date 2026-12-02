@@ -18,6 +18,7 @@ const {
   cacheSet,
   invalidateTripCaches,
 } = require("../../utils/cache.util");
+const { enqueueNotification } = require("../../queues/enqueueNotification");
 
 const emptyToNull = (value) => {
   if (value === undefined || value === null) return null;
@@ -233,7 +234,14 @@ const createJoinRequest = async ({ tripId, userId, message }) => {
   });
 
   await request.reload({ include: [userInclude] });
-  return toJoinRequestDto(request);
+  const dto = toJoinRequestDto(request);
+  await enqueueNotification({
+    type: "JOIN_REQUESTED",
+    tripId,
+    actorUserId: userId,
+    meta: { actorName: dto.userName },
+  });
+  return dto;
 };
 
 const listJoinRequests = async ({ tripId, userId, status }) => {
@@ -330,11 +338,17 @@ const acceptJoinRequest = async ({ tripId, requestId, userId }) => {
     };
   });
   await invalidateTripCaches(tripId);
+  await enqueueNotification({
+    type: "JOIN_ACCEPTED",
+    tripId,
+    actorUserId: userId,
+    meta: { targetUserId: result.request.userId },
+  });
   return result;
 };
 
-const rejectJoinRequest = async ({ tripId, requestId, userId }) =>
-  sequelize.transaction(async (t) => {
+const rejectJoinRequest = async ({ tripId, requestId, userId }) => {
+  const dto = await sequelize.transaction(async (t) => {
     const trip = await findTripOrThrow(tripId, { transaction: t });
     assertOrganizer(trip, userId);
 
@@ -361,6 +375,14 @@ const rejectJoinRequest = async ({ tripId, requestId, userId }) =>
 
     return toJoinRequestDto(request);
   });
+  await enqueueNotification({
+    type: "JOIN_REJECTED",
+    tripId,
+    actorUserId: userId,
+    meta: { targetUserId: dto.userId },
+  });
+  return dto;
+};
 
 const listMembers = async (tripId) => {
   await findTripOrThrow(tripId);
@@ -399,6 +421,13 @@ const updateTripStatus = async ({ tripId, userId, status }) => {
   await trip.update({ status });
   const dto = toTripDto(trip, memberCount);
   await invalidateTripCaches(tripId);
+  if (status === "STARTED") {
+    await enqueueNotification({
+      type: "TRIP_STARTED",
+      tripId,
+      actorUserId: userId,
+    });
+  }
   return dto;
 };
 
@@ -444,6 +473,11 @@ const completeTrip = async ({ tripId, userId }) => {
     return toTripDto(trip, memberCount);
   });
   await invalidateTripCaches(tripId);
+  await enqueueNotification({
+    type: "TRIP_COMPLETED",
+    tripId,
+    actorUserId: userId,
+  });
   return dto;
 };
 

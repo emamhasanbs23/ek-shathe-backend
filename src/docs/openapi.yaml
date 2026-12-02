@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Ek-Shathe API
   description: |
-    Trip discovery and shared expenses — auth, trips, expenses, settlements.
+    Trip discovery and shared expenses — auth, trips, expenses, settlements, notifications.
 
     Rate limiting (in-memory per process):
     - All `/api/*` routes: 100 requests / 15 minutes per client IP.
@@ -13,6 +13,10 @@ info:
     Caching (optional Redis via `REDIS_URL`): `GET /api/v1/trips/{tripId}` and
     `GET /api/v1/trips/discover` may be served from cache (TTLs 300s / 60s).
     PostgreSQL remains authoritative; the API starts even if Redis is unavailable.
+
+    In-app notifications: trip events enqueue BullMQ jobs (`npm run worker`) that
+    insert rows for other users only (never the actor). Redis required for the
+    worker; API domain writes still succeed if enqueue fails.
   version: 1.0.0
 servers:
   - url: http://localhost:5050
@@ -22,6 +26,7 @@ tags:
   - name: Trips
   - name: Expenses
   - name: Settlements
+  - name: Notifications
 paths:
   /api/v1/auth/register:
     post:
@@ -693,6 +698,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SettlementSuccessEnvelope'
+  /api/v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: List notifications for the current user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListSuccessEnvelope'
+  /api/v1/notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Unread notification count
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountSuccessEnvelope'
+  /api/v1/notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSuccessEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAllReadSuccessEnvelope'
 components:
   securitySchemes:
     bearerAuth:
@@ -1287,3 +1370,79 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/Settlement'
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        tripId:
+          type: integer
+        type:
+          type: string
+          enum:
+            - JOIN_REQUESTED
+            - JOIN_ACCEPTED
+            - JOIN_REJECTED
+            - TRIP_STARTED
+            - TRIP_SETTLING
+            - TRIP_COMPLETED
+            - EXPENSE_CREATED
+            - PAYMENT_MARKED_PAID
+            - PAYMENT_CONFIRMED
+            - TRIP_STARTING_SOON
+        title:
+          type: string
+        body:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    NotificationListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+    NotificationSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Notification'
+    UnreadCountSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            count:
+              type: integer
+    MarkAllReadSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            updated:
+              type: integer
