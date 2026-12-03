@@ -2,27 +2,46 @@ const { Queue } = require("bullmq");
 
 const QUEUE_NAME = "notifications";
 
-const redisConnection = () => {
+const parseRedisUrl = () => {
   const url = new URL(process.env.REDIS_URL || "redis://localhost:6379");
   return {
     host: url.hostname || "localhost",
     port: Number(url.port) || 6379,
-    maxRetriesPerRequest: null,
   };
 };
+
+// Worker needs maxRetriesPerRequest: null so blocking commands wait on reconnect.
+const redisConnection = () => ({
+  ...parseRedisUrl(),
+  maxRetriesPerRequest: null,
+});
+
+// Producer (API) must fail fast when Redis is down so HTTP requests never hang.
+const queueRedisConnection = () => ({
+  ...parseRedisUrl(),
+  maxRetriesPerRequest: 1,
+  enableOfflineQueue: false,
+  connectTimeout: 2000,
+});
 
 let queue;
 
 const getNotificationQueue = () => {
   if (!queue) {
     queue = new Queue(QUEUE_NAME, {
-      connection: redisConnection(),
+      connection: queueRedisConnection(),
       defaultJobOptions: {
         attempts: 3,
         backoff: { type: "exponential", delay: 2000 },
         removeOnComplete: 100,
         removeOnFail: 200,
       },
+    });
+    queue.on("error", (error) => {
+      console.error(
+        "Notification queue error:",
+        error && error.message ? error.message : error
+      );
     });
   }
   return queue;
@@ -31,5 +50,6 @@ const getNotificationQueue = () => {
 module.exports = {
   QUEUE_NAME,
   redisConnection,
+  queueRedisConnection,
   getNotificationQueue,
 };
