@@ -1,11 +1,8 @@
-require("dotenv").config();
-
+const env = require("./config/env");
 const sequelize = require("./config/database");
 require("./models");
 const { connectRedis } = require("./config/redis");
 const { createApp } = require("./app");
-
-const PORT = Number(process.env.PORT) || 5050;
 
 const startServer = async () => {
   try {
@@ -18,8 +15,8 @@ const startServer = async () => {
     await connectRedis();
 
     const app = createApp();
-    app.listen(PORT, () => {
-      console.log(`Server listening on port ${PORT}`);
+    app.listen(env.port, () => {
+      console.log(`Server listening on port ${env.port} (${env.nodeEnv})`);
     });
   } catch (error) {
     console.error("Unable to start server:", error);

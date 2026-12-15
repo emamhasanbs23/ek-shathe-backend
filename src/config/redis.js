@@ -1,7 +1,8 @@
 const { createClient } = require("redis");
+const env = require("./env");
 
 const redisClient = createClient({
-  url: process.env.REDIS_URL || "redis://localhost:6379",
+  url: env.redisUrl,
 });
 
 redisClient.on("error", (error) => {

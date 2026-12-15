@@ -1,27 +1,28 @@
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
+const env = require("../config/env");
 
 const generateAccessToken = (user) =>
-  jwt.sign({ sub: user.id }, process.env.JWT_ACCESS_SECRET, {
-    expiresIn: process.env.JWT_ACCESS_EXPIRES_IN || "15m",
+  jwt.sign({ sub: user.id }, env.jwt.accessSecret, {
+    expiresIn: env.jwt.accessExpiresIn,
     algorithm: "HS256",
   });
 
 const generateRefreshToken = (user) =>
   jwt.sign(
     { sub: user.id, type: "refresh", jti: crypto.randomUUID() },
-    process.env.JWT_REFRESH_SECRET,
+    env.jwt.refreshSecret,
     {
-      expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+      expiresIn: env.jwt.refreshExpiresIn,
       algorithm: "HS256",
     }
   );
 
 const verifyAccessToken = (token) =>
-  jwt.verify(token, process.env.JWT_ACCESS_SECRET, { algorithms: ["HS256"] });
+  jwt.verify(token, env.jwt.accessSecret, { algorithms: ["HS256"] });
 
 const verifyRefreshToken = (token) => {
-  const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET, {
+  const decoded = jwt.verify(token, env.jwt.refreshSecret, {
     algorithms: ["HS256"],
   });
   if (decoded.type !== "refresh") {

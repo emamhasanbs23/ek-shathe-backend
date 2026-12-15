@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
+const env = require("./config/env");
 const errorHandler = require("./common/errorHandler");
 const { setupSwagger } = require("./config/swagger");
 const { generalLimiter } = require("./middlewares/rateLimit.middleware");
@@ -9,14 +10,6 @@ const tripRoutes = require("./modules/trips/trip.routes");
 const expenseRoutes = require("./modules/expenses/expense.routes");
 const settlementRoutes = require("./modules/settlements/settlement.routes");
 const notificationRoutes = require("./modules/notifications/notification.routes");
-
-const parseCorsOrigins = (value) => {
-  if (!value || typeof value !== "string") return [];
-  return value
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-};
 
 const createApp = () => {
   const app = express();
@@ -27,7 +20,7 @@ const createApp = () => {
   app.use(helmet());
   app.use(
     cors({
-      origin: parseCorsOrigins(process.env.CORS_ORIGINS),
+      origin: env.corsOrigins,
     })
   );
   app.use(express.json({ limit: "100kb" }));

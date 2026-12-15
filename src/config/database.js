@@ -1,18 +1,14 @@
 const { Sequelize } = require("sequelize");
-require("dotenv").config();
+const env = require("./env");
 
 // This Sequelize instance is our app's connection to PostgreSQL.
 // It holds host/db/user settings and is used by every model.
-const sequelize = new Sequelize(
-  process.env.DB_NAME,
-  process.env.DB_USER,
-  process.env.DB_PASSWORD,
-  {
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    dialect: "postgres",
-    logging: console.log, // prints the SQL Sequelize generates (helpful while learning)
-  }
-);
+const sequelize = new Sequelize(env.db.name, env.db.user, env.db.password, {
+  host: env.db.host,
+  port: env.db.port,
+  dialect: "postgres",
+  // Verbose SQL in development; quieter elsewhere.
+  logging: env.nodeEnv === "development" ? console.log : false,
+});
 
 module.exports = sequelize;

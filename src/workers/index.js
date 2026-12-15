@@ -1,5 +1,4 @@
-require("dotenv").config();
-
+require("../config/env");
 const sequelize = require("../config/database");
 require("../models");
 const {

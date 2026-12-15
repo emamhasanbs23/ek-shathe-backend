@@ -1,9 +1,10 @@
 const { Queue } = require("bullmq");
+const env = require("../config/env");
 
 const QUEUE_NAME = "notifications";
 
 const parseRedisUrl = () => {
-  const url = new URL(process.env.REDIS_URL || "redis://localhost:6379");
+  const url = new URL(env.redisUrl);
   return {
     host: url.hostname || "localhost",
     port: Number(url.port) || 6379,
