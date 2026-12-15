@@ -9,13 +9,10 @@ const startServer = async () => {
     await sequelize.authenticate();
     console.log("Database connection established successfully.");
 
-    await sequelize.sync({ alter: true });
-    console.log("Database tables synchronized.");
-
     await connectRedis();
 
     const app = createApp();
-    app.listen(env.port, () => {
+    app.listen(env.port, "0.0.0.0", () => {
       console.log(`Server listening on port ${env.port} (${env.nodeEnv})`);
     });
   } catch (error) {

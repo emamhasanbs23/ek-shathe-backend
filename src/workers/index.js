@@ -11,9 +11,6 @@ const start = async () => {
     await sequelize.authenticate();
     console.log("Worker database connection established.");
 
-    await sequelize.sync({ alter: true });
-    console.log("Worker database tables synchronized.");
-
     startNotificationWorker();
     await scheduleStartingSoonCron();
     console.log("Notification worker running");

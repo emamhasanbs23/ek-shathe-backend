@@ -9,6 +9,10 @@
     "start:dev": "nodemon src/server.js",
     "dev": "nodemon src/server.js",
     "worker": "node src/workers/index.js",
+    "migrate": "sequelize-cli db:migrate",
+    "migrate:status": "sequelize-cli db:migrate:status",
+    "migrate:undo": "sequelize-cli db:migrate:undo",
+    "migrate:generate": "sequelize-cli migration:generate --name",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -36,6 +40,7 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.1",
+    "sequelize-cli": "^6.6.5"
   }
 }
