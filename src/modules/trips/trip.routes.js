@@ -37,6 +37,12 @@ router.get(
   tripController.listJoinRequests
 );
 
+router.get(
+  "/:tripId/join-requests/me",
+  validate({ params: tripIdParams }),
+  tripController.getMyJoinRequest
+);
+
 router.post(
   "/:tripId/join-requests/:requestId/accept",
   validate({ params: requestIdParams }),

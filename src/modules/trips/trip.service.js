@@ -19,6 +19,7 @@ const {
   invalidateTripCaches,
 } = require("../../utils/cache.util");
 const { enqueueNotification } = require("../../queues/enqueueNotification");
+const { buildAvatarUrl } = require("../../config/s3");
 
 const emptyToNull = (value) => {
   if (value === undefined || value === null) return null;
@@ -65,6 +66,9 @@ const toJoinRequestDto = (request) => {
     tripId: plain.tripId,
     userId: plain.userId,
     userName: userNameFrom(plain),
+    avatarUrl: buildAvatarUrl(
+      plain.user && plain.user.avatarKey != null ? plain.user.avatarKey : null
+    ),
     message: plain.message ?? null,
     status: plain.status,
     decidedAt: plain.decidedAt ?? null,
@@ -76,11 +80,14 @@ const toJoinRequestDto = (request) => {
 
 const toMemberDto = (member) => {
   const plain = typeof member.toJSON === "function" ? member.toJSON() : member;
+  const avatarKey =
+    plain.user && plain.user.avatarKey != null ? plain.user.avatarKey : null;
   return {
     id: plain.id,
     tripId: plain.tripId,
     userId: plain.userId,
     userName: userNameFrom(plain),
+    avatarUrl: buildAvatarUrl(avatarKey),
     role: plain.role,
     status: plain.status,
     joinedAt: plain.joinedAt,
@@ -92,7 +99,7 @@ const toMemberDto = (member) => {
 const userInclude = {
   model: User,
   as: "user",
-  attributes: ["id", "name"],
+  attributes: ["id", "name", "avatarKey"],
 };
 
 const assertOrganizer = (trip, userId) => {
@@ -258,6 +265,19 @@ const listJoinRequests = async ({ tripId, userId, status }) => {
   });
 
   return requests.map(toJoinRequestDto);
+};
+
+/** The viewer's most recent join request for this trip, or null. */
+const getMyJoinRequest = async ({ tripId, userId }) => {
+  await findTripOrThrow(tripId);
+
+  const request = await JoinRequest.findOne({
+    where: { tripId, userId },
+    include: [userInclude],
+    order: [["createdAt", "DESC"]],
+  });
+
+  return request ? toJoinRequestDto(request) : null;
 };
 
 const acceptJoinRequest = async ({ tripId, requestId, userId }) => {
@@ -488,6 +508,7 @@ module.exports = {
   getTripById,
   createJoinRequest,
   listJoinRequests,
+  getMyJoinRequest,
   acceptJoinRequest,
   rejectJoinRequest,
   listMembers,

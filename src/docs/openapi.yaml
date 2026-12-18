@@ -17,6 +17,12 @@ info:
     In-app notifications: trip events enqueue BullMQ jobs (`npm run worker`) that
     insert rows for other users only (never the actor). Redis required for the
     worker; API domain writes still succeed if enqueue fails.
+
+    Profiles & avatars: `GET/PATCH /api/v1/profiles/me`, `GET /api/v1/profiles/{userId}`,
+    and avatar upload via presigned PUT (`POST .../avatar/upload-url` then client PUT,
+    then `POST .../avatar/confirm`). Object keys are stored; `avatarUrl` is
+    `${CDN_BASE_URL}/{avatarKey}`. Local S3: `npm run s3:local` (or MinIO Docker).
+    Production: point S3_* at AWS and CDN_BASE_URL at CloudFront — same code path.
   version: 1.0.0
 servers:
   - url: http://localhost:5050
@@ -27,6 +33,7 @@ tags:
   - name: Expenses
   - name: Settlements
   - name: Notifications
+  - name: Profiles
 paths:
   /api/v1/auth/register:
     post:
@@ -337,6 +344,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/join-requests/me:
+    get:
+      tags: [Trips]
+      summary: Get the caller's latest join request for this trip
+      description: "Returns the most recent join request (any status) the authenticated user sent for this trip, or `data: null` if none."
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: The caller's latest join request, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/JoinRequest'
+                    nullable: true
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/trips/{tripId}/join-requests/{requestId}/accept:
     post:
       tags: [Trips]
@@ -594,43 +637,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
-  /api/v1/trips/{tripId}/expenses/{expenseId}/adjustments:
-    get:
-      tags: [Expenses]
-      summary: List adjustments for an expense
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/ExpenseId'
-      responses:
-        '200':
-          description: Adjustments
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdjustmentListSuccessEnvelope'
-    post:
-      tags: [Expenses]
-      summary: Add adjustment (creator or organizer)
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/ExpenseId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateAdjustmentRequest'
-      responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdjustmentSuccessEnvelope'
   /api/v1/trips/{tripId}/settlements:
     get:
       tags: [Settlements]
@@ -776,6 +782,133 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MarkAllReadSuccessEnvelope'
+  /api/v1/profiles/me:
+    get:
+      tags: [Profiles]
+      summary: Get own profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Own profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccessEnvelope'
+    patch:
+      tags: [Profiles]
+      summary: Update own display name
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 100
+            example:
+              name: Ada Lovelace
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccessEnvelope'
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/profiles/me/avatar/upload-url:
+    post:
+      tags: [Profiles]
+      summary: Get presigned URL to upload an avatar
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType]
+              properties:
+                contentType:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+            example:
+              contentType: image/jpeg
+      responses:
+        '200':
+          description: Presigned PUT details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarUploadUrlSuccessEnvelope'
+        '503':
+          description: Avatar storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/profiles/me/avatar/confirm:
+    post:
+      tags: [Profiles]
+      summary: Confirm avatar upload and save avatar key
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [objectKey]
+              properties:
+                objectKey:
+                  type: string
+            example:
+              objectKey: avatars/1/uuid.jpg
+      responses:
+        '200':
+          description: Avatar linked to profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccessEnvelope'
+  /api/v1/profiles/{userId}:
+    get:
+      tags: [Profiles]
+      summary: Get a user profile by id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Profile (includes email)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccessEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   securitySchemes:
     bearerAuth:
@@ -1002,6 +1135,9 @@ components:
         userName:
           type: string
           nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
         message:
           type: string
           nullable: true
@@ -1031,6 +1167,9 @@ components:
         userId:
           type: integer
         userName:
+          type: string
+          nullable: true
+        avatarUrl:
           type: string
           nullable: true
         role:
@@ -1170,17 +1309,6 @@ components:
           type: array
           items:
             type: integer
-    CreateAdjustmentRequest:
-      type: object
-      required: [amount, reason]
-      properties:
-        amount:
-          oneOf:
-            - type: integer
-            - type: string
-          description: Non-zero signed poisha
-        reason:
-          type: string
     ExpenseParticipant:
       type: object
       properties:
@@ -1218,21 +1346,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ExpenseParticipant'
-    ExpenseAdjustment:
-      type: object
-      properties:
-        id:
-          type: integer
-        expenseId:
-          type: integer
-        tripId:
-          type: integer
-        createdBy:
-          type: integer
-        amount:
-          type: string
-        reason:
-          type: string
     BalanceRow:
       type: object
       properties:
@@ -1323,24 +1436,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Expense'
-    AdjustmentSuccessEnvelope:
-      type: object
-      properties:
-        success:
-          type: boolean
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/ExpenseAdjustment'
-    AdjustmentListSuccessEnvelope:
-      type: object
-      properties:
-        success:
-          type: boolean
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/ExpenseAdjustment'
     BalanceListSuccessEnvelope:
       type: object
       properties:
@@ -1446,3 +1541,48 @@ components:
           properties:
             updated:
               type: integer
+    Profile:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProfileSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Profile'
+    AvatarUploadUrl:
+      type: object
+      properties:
+        uploadUrl:
+          type: string
+        objectKey:
+          type: string
+        publicUrl:
+          type: string
+        expiresIn:
+          type: integer
+    AvatarUploadUrlSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: '#/components/schemas/AvatarUploadUrl'

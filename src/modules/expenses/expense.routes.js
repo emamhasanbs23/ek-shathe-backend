@@ -6,7 +6,6 @@ const {
   expenseIdParams,
   createExpenseSchema,
   updateExpenseSchema,
-  createAdjustmentSchema,
 } = require("./expense.validation");
 const expenseController = require("./expense.controller");
 
@@ -48,18 +47,6 @@ router.delete(
   "/expenses/:expenseId",
   validate({ params: expenseIdParams }),
   expenseController.remove
-);
-
-router.post(
-  "/expenses/:expenseId/adjustments",
-  validate({ params: expenseIdParams, body: createAdjustmentSchema }),
-  expenseController.addAdjustment
-);
-
-router.get(
-  "/expenses/:expenseId/adjustments",
-  validate({ params: expenseIdParams }),
-  expenseController.listAdjustments
 );
 
 module.exports = router;

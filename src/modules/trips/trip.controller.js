@@ -66,6 +66,18 @@ const listJoinRequests = async (req, res, next) => {
   }
 };
 
+const getMyJoinRequest = async (req, res, next) => {
+  try {
+    const data = await tripService.getMyJoinRequest({
+      tripId: req.params.tripId,
+      userId: req.user.id,
+    });
+    return sendSuccess(res, data, 200);
+  } catch (err) {
+    return next(err);
+  }
+};
+
 const acceptJoinRequest = async (req, res, next) => {
   try {
     const data = await tripService.acceptJoinRequest({
@@ -133,6 +145,7 @@ module.exports = {
   getById,
   createJoinRequest,
   listJoinRequests,
+  getMyJoinRequest,
   acceptJoinRequest,
   rejectJoinRequest,
   listMembers,

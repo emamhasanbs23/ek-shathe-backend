@@ -66,34 +66,6 @@ const remove = async (req, res, next) => {
   }
 };
 
-const addAdjustment = async (req, res, next) => {
-  try {
-    const data = await expenseService.addAdjustment({
-      tripId: req.params.tripId,
-      expenseId: req.params.expenseId,
-      userId: req.user.id,
-      amount: req.body.amount,
-      reason: req.body.reason,
-    });
-    return sendSuccess(res, data, 201, "Adjustment added");
-  } catch (err) {
-    return next(err);
-  }
-};
-
-const listAdjustments = async (req, res, next) => {
-  try {
-    const data = await expenseService.listAdjustments({
-      tripId: req.params.tripId,
-      expenseId: req.params.expenseId,
-      userId: req.user.id,
-    });
-    return sendSuccess(res, data, 200);
-  } catch (err) {
-    return next(err);
-  }
-};
-
 const balances = async (req, res, next) => {
   try {
     const data = await expenseService.getBalances({
@@ -112,7 +84,5 @@ module.exports = {
   getById,
   update,
   remove,
-  addAdjustment,
-  listAdjustments,
   balances,
 };

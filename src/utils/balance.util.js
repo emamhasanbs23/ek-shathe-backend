@@ -1,13 +1,9 @@
 const {
   Expense,
   ExpenseParticipant,
-  ExpenseAdjustment,
   TripMember,
 } = require("../models");
-const {
-  equalSplitSignedAmount,
-  toAmountString,
-} = require("./money.util");
+const { toAmountString } = require("./money.util");
 
 const computeTripBalances = async (tripId, transaction) => {
   const members = await TripMember.findAll({
@@ -35,39 +31,12 @@ const computeTripBalances = async (tripId, transaction) => {
     transaction,
   });
 
-  const expenseById = new Map();
   for (const expense of expenses) {
-    expenseById.set(expense.id, expense);
     const payerId = ensureUser(expense.paidBy);
     paid.set(payerId, paid.get(payerId) + BigInt(String(expense.amount)));
     for (const participant of expense.participants || []) {
       const uid = ensureUser(participant.userId);
       owed.set(uid, owed.get(uid) + BigInt(String(participant.shareAmount)));
-    }
-  }
-
-  const adjustments = await ExpenseAdjustment.findAll({
-    where: { tripId },
-    transaction,
-  });
-
-  for (const adjustment of adjustments) {
-    const expense = expenseById.get(adjustment.expenseId);
-    if (!expense) continue;
-
-    const payerId = ensureUser(expense.paidBy);
-    const adjAmount = BigInt(String(adjustment.amount));
-    paid.set(payerId, paid.get(payerId) + adjAmount);
-
-    const participantIds = (expense.participants || []).map((p) =>
-      Number(p.userId)
-    );
-    if (participantIds.length === 0) continue;
-
-    const shares = equalSplitSignedAmount(adjAmount.toString(), participantIds);
-    for (const share of shares) {
-      const uid = ensureUser(share.userId);
-      owed.set(uid, owed.get(uid) + BigInt(share.shareAmount));
     }
   }
 

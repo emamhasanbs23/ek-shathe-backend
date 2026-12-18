@@ -10,6 +10,8 @@ const tripRoutes = require("./modules/trips/trip.routes");
 const expenseRoutes = require("./modules/expenses/expense.routes");
 const settlementRoutes = require("./modules/settlements/settlement.routes");
 const notificationRoutes = require("./modules/notifications/notification.routes");
+const profileRoutes = require("./modules/profiles/profile.routes");
+const profileController = require("./modules/profiles/profile.controller");
 
 const createApp = () => {
   const app = express();
@@ -29,6 +31,9 @@ const createApp = () => {
     res.status(200).json({ success: true, data: { status: "ok" } });
   });
 
+  // Avatar CDN for phones on ngrok (CDN_BASE_URL=.../media)
+  app.get("/media/*path", profileController.getMediaObject);
+
   app.use("/api", generalLimiter);
 
   setupSwagger(app);
@@ -37,6 +42,7 @@ const createApp = () => {
   app.use("/api/v1/trips/:tripId", expenseRoutes);
   app.use("/api/v1/trips/:tripId", settlementRoutes);
   app.use("/api/v1/notifications", notificationRoutes);
+  app.use("/api/v1/profiles", profileRoutes);
 
   app.use(errorHandler);
   return app;

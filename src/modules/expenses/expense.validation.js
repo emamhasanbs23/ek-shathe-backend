@@ -72,20 +72,9 @@ const updateExpenseSchema = Joi.object({
     return value;
   });
 
-const createAdjustmentSchema = Joi.object({
-  amount: Joi.alternatives()
-    .try(
-      Joi.number().integer().invalid(0),
-      Joi.string().pattern(/^-?[1-9]\d*$/)
-    )
-    .required(),
-  reason: Joi.string().trim().min(1).max(500).required(),
-});
-
 module.exports = {
   tripIdParams,
   expenseIdParams,
   createExpenseSchema,
   updateExpenseSchema,
-  createAdjustmentSchema,
 };

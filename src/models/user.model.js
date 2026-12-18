@@ -23,6 +23,11 @@ User.init(
       type: DataTypes.STRING,
       allowNull: false,
     },
+    avatarKey: {
+      type: DataTypes.STRING(512),
+      allowNull: true,
+      field: "avatar_key",
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: false,

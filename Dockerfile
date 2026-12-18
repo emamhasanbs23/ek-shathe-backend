@@ -7,6 +7,6 @@ RUN npm ci --omit=dev
 
 COPY . .
 
-EXPOSE 5050
+EXPOSE 5050 9000
 
 CMD ["node", "src/server.js"]

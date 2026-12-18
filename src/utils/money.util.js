@@ -13,19 +13,6 @@ const assertPositiveIntegerAmount = (value) => {
   return n;
 };
 
-const assertNonZeroIntegerAmount = (value) => {
-  let n;
-  try {
-    n = typeof value === "bigint" ? value : BigInt(String(value));
-  } catch {
-    throw new AppError("Amount must be a non-zero integer (poisha)", 400);
-  }
-  if (n === 0n) {
-    throw new AppError("Amount must be a non-zero integer (poisha)", 400);
-  }
-  return n;
-};
-
 /** @returns {{ userId: number, shareAmount: string }[]} */
 const equalSplitShares = (totalAmount, userIds) => {
   const total = assertPositiveIntegerAmount(totalAmount);
@@ -46,18 +33,6 @@ const equalSplitShares = (totalAmount, userIds) => {
   });
 };
 
-/** Split a signed adjustment across participant userIds (same remainder rule). */
-const equalSplitSignedAmount = (signedAmount, userIds) => {
-  const amount = assertNonZeroIntegerAmount(signedAmount);
-  const negative = amount < 0n;
-  const abs = negative ? -amount : amount;
-  const shares = equalSplitShares(abs.toString(), userIds);
-  return shares.map((row) => ({
-    userId: row.userId,
-    shareAmount: negative ? `-${row.shareAmount}` : row.shareAmount,
-  }));
-};
-
 const toAmountString = (value) => {
   if (value === null || value === undefined) return null;
   return String(value);
@@ -65,8 +40,6 @@ const toAmountString = (value) => {
 
 module.exports = {
   assertPositiveIntegerAmount,
-  assertNonZeroIntegerAmount,
   equalSplitShares,
-  equalSplitSignedAmount,
   toAmountString,
 };

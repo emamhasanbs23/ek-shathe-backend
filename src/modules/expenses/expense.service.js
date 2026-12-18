@@ -2,13 +2,11 @@ const {
   sequelize,
   Expense,
   ExpenseParticipant,
-  ExpenseAdjustment,
 } = require("../../models");
 const AppError = require("../../common/AppError");
 const {
   equalSplitShares,
   assertPositiveIntegerAmount,
-  assertNonZeroIntegerAmount,
   toAmountString,
 } = require("../../utils/money.util");
 const {
@@ -38,21 +36,6 @@ const toParticipantDto = (participant) => {
     expenseId: plain.expenseId,
     userId: plain.userId,
     shareAmount: toAmountString(plain.shareAmount),
-    createdAt: plain.createdAt,
-    updatedAt: plain.updatedAt,
-  };
-};
-
-const toAdjustmentDto = (adjustment) => {
-  const plain =
-    typeof adjustment.toJSON === "function" ? adjustment.toJSON() : adjustment;
-  return {
-    id: plain.id,
-    expenseId: plain.expenseId,
-    tripId: plain.tripId,
-    createdBy: plain.createdBy,
-    amount: toAmountString(plain.amount),
-    reason: plain.reason,
     createdAt: plain.createdAt,
     updatedAt: plain.updatedAt,
   };
@@ -265,56 +248,9 @@ const deleteExpense = async ({ tripId, expenseId, userId }) =>
       where: { expenseId: expense.id },
       transaction: t,
     });
-    await ExpenseAdjustment.destroy({
-      where: { expenseId: expense.id },
-      transaction: t,
-    });
     await expense.destroy({ transaction: t });
     return { id: expenseId };
   });
-
-const addAdjustment = async ({
-  tripId,
-  expenseId,
-  userId,
-  amount,
-  reason,
-}) =>
-  sequelize.transaction(async (t) => {
-    const trip = await getTripOrThrow(tripId, { transaction: t });
-    await assertActiveMember(tripId, userId, t);
-    assertTripStarted(trip);
-    await assertLedgerUnlocked(tripId, t);
-
-    const expense = await findExpenseOnTripOrThrow(tripId, expenseId, t);
-    assertCreatorOrOrganizer(expense, trip, userId);
-
-    const adjustment = await ExpenseAdjustment.create(
-      {
-        expenseId: expense.id,
-        tripId,
-        createdBy: userId,
-        amount: assertNonZeroIntegerAmount(amount).toString(),
-        reason,
-      },
-      { transaction: t }
-    );
-
-    return toAdjustmentDto(adjustment);
-  });
-
-const listAdjustments = async ({ tripId, expenseId, userId }) => {
-  await getTripOrThrow(tripId);
-  await assertActiveMember(tripId, userId);
-  await findExpenseOnTripOrThrow(tripId, expenseId);
-
-  const adjustments = await ExpenseAdjustment.findAll({
-    where: { tripId, expenseId },
-    order: [["createdAt", "DESC"]],
-  });
-
-  return adjustments.map(toAdjustmentDto);
-};
 
 const getBalances = async ({ tripId, userId }) => {
   await getTripOrThrow(tripId);
@@ -334,7 +270,5 @@ module.exports = {
   getExpense,
   updateExpense,
   deleteExpense,
-  addAdjustment,
-  listAdjustments,
   getBalances,
 };

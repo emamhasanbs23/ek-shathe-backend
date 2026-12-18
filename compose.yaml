@@ -13,11 +13,62 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       REDIS_URL: redis://redis:6379
+      # Local S3 (s3rver) on the Compose network
+      S3_ENDPOINT: http://s3:9000
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      s3:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # BullMQ consumer: turns queued trip events into notification rows
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ek-shathe-worker
+    command: ["node", "src/workers/index.js"]
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  s3:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ek-shathe-s3
+    command: ["node", "scripts/local-s3.js"]
+    ports:
+      - "9000:9000"
+    environment:
+      S3_PORT: "9000"
+      S3_BUCKET: ${S3_BUCKET:-ek-shathe-avatars}
+    volumes:
+      - s3rver_data:/app/.s3rver
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:9000/',(r)=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
     restart: unless-stopped
 
   postgres:
@@ -53,3 +104,4 @@ services:
 
 volumes:
   postgres_data:
+  s3rver_data:

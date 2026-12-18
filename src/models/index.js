@@ -6,7 +6,6 @@ const TripMember = require("./tripMember.model");
 const JoinRequest = require("./joinRequest.model");
 const Expense = require("./expense.model");
 const ExpenseParticipant = require("./expenseParticipant.model");
-const ExpenseAdjustment = require("./expenseAdjustment.model");
 const SettlementSnapshot = require("./settlementSnapshot.model");
 const Settlement = require("./settlement.model");
 const SettlementPayment = require("./settlementPayment.model");
@@ -43,14 +42,6 @@ Expense.hasMany(ExpenseParticipant, {
   onDelete: "CASCADE",
 });
 ExpenseParticipant.belongsTo(Expense, {
-  foreignKey: "expenseId",
-  as: "expense",
-});
-Expense.hasMany(ExpenseAdjustment, {
-  foreignKey: "expenseId",
-  as: "adjustments",
-});
-ExpenseAdjustment.belongsTo(Expense, {
   foreignKey: "expenseId",
   as: "expense",
 });
@@ -95,7 +86,6 @@ module.exports = {
   JoinRequest,
   Expense,
   ExpenseParticipant,
-  ExpenseAdjustment,
   SettlementSnapshot,
   Settlement,
   SettlementPayment,
