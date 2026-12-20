@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ek Shathe API",
-    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, \u2026). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers). Trip GET and discover may use Redis cache (REDIS_URL). In-app notifications need Redis + `npm run worker`.",
+    "description": "Ek-Shathe backend API. Organized by module folders (Auth, Trip, …). Rate limits: 100/15m on /api; 5/15m on auth login/register/refresh (429 + RateLimit-* headers). Trip GET and discover may use Redis cache (REDIS_URL). In-app notifications need Redis + `npm run worker`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -173,7 +173,26 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/trips/mine"
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/mine?q=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "mine"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Keyword (title, destination, origin, description)"
+                }
+              ]
+            }
           }
         },
         {
@@ -186,8 +205,39 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/trips/discover",
-            "description": "May be served from Redis cache."
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trips/discover?q=&from=&to=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trips",
+                "discover"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Keyword (title, destination, origin, description)"
+                },
+                {
+                  "key": "from",
+                  "value": "2027-01-10",
+                  "disabled": true,
+                  "description": "YYYY-MM-DD; trips overlapping range"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-01-20",
+                  "disabled": true,
+                  "description": "YYYY-MM-DD"
+                }
+              ]
+            },
+            "description": "May be served from Redis cache when no filters are sent."
           }
         },
         {

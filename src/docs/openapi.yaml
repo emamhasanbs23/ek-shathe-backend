@@ -215,6 +215,14 @@ paths:
       summary: List trips where the caller is an active member
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          required: false
+          description: Case-insensitive keyword matched against title, destination, origin and description (max 100 chars)
+          schema:
+            type: string
+            maxLength: 100
       responses:
         '200':
           description: Member trips
@@ -231,9 +239,38 @@ paths:
   /api/v1/trips/discover:
     get:
       tags: [Trips]
-      summary: List OPEN trips with seats remaining (may be Redis-cached)
+      summary: List OPEN trips with seats remaining that the caller can still join (unfiltered list may be Redis-cached)
+      description: >
+        Optional filters. `q` is a case-insensitive keyword matched against title,
+        destination, origin and description. `from`/`to` select trips whose dates
+        overlap the range (trip.startDate <= to AND trip.endDate >= from); either
+        bound may be sent alone. Filtered requests bypass the cache.
+        Trips the caller organizes or has already joined are excluded (they appear
+        in My Trips). Trips with a pending join request by the caller are included
+        with `joinRequestStatus: PENDING`.
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: from
+          required: false
+          description: Range start (inclusive), YYYY-MM-DD (UTC)
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          required: false
+          description: Range end (inclusive), YYYY-MM-DD (UTC); must not be before `from`
+          schema:
+            type: string
+            format: date
       responses:
         '200':
           description: Discoverable trips
@@ -1043,7 +1080,7 @@ components:
             $ref: '#/components/schemas/FieldError'
     CreateTripRequest:
       type: object
-      required: [destination, startDate, endDate, capacity]
+      required: [origin, destination, startDate, endDate, capacity]
       properties:
         destination:
           type: string
@@ -1068,8 +1105,8 @@ components:
           nullable: true
         origin:
           type: string
+          minLength: 1
           maxLength: 150
-          nullable: true
     UpdateTripStatusRequest:
       type: object
       required: [status]
@@ -1123,6 +1160,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        joinRequestStatus:
+          type: string
+          nullable: true
+          enum: [PENDING]
+          description: Discover only. PENDING when the caller already requested to join and awaits a decision.
     JoinRequest:
       type: object
       properties:

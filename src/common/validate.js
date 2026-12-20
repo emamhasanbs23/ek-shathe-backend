@@ -15,7 +15,14 @@ const validate = (schemas) => (req, res, next) => {
       error.isJoi = true;
       return next(error);
     }
-    req[key] = value;
+    // Express 5 exposes req.query as a getter-only property, so a plain
+    // assignment is silently ignored; redefine it to keep validated values.
+    Object.defineProperty(req, key, {
+      value,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
   }
   return next();
 };

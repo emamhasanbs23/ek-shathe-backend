@@ -15,7 +15,9 @@ const create = async (req, res, next) => {
 
 const listMine = async (req, res, next) => {
   try {
-    const data = await tripService.listMine(req.user.id);
+    const data = await tripService.listMine(req.user.id, {
+      q: req.query.q,
+    });
     return sendSuccess(res, data, 200);
   } catch (err) {
     return next(err);
@@ -24,7 +26,12 @@ const listMine = async (req, res, next) => {
 
 const discover = async (req, res, next) => {
   try {
-    const data = await tripService.discover();
+    const data = await tripService.discover({
+      userId: req.user.id,
+      q: req.query.q,
+      from: req.query.from,
+      to: req.query.to,
+    });
     return sendSuccess(res, data, 200);
   } catch (err) {
     return next(err);

@@ -1,3 +1,4 @@
+const { Op } = require("sequelize");
 const {
   sequelize,
   Trip,
@@ -60,7 +61,8 @@ const userNameFrom = (plain) => {
 };
 
 const toJoinRequestDto = (request) => {
-  const plain = typeof request.toJSON === "function" ? request.toJSON() : request;
+  const plain =
+    typeof request.toJSON === "function" ? request.toJSON() : request;
   return {
     id: plain.id,
     tripId: plain.tripId,
@@ -159,10 +161,49 @@ const createTrip = async ({
   return dto;
 };
 
-const listMine = async (userId) => {
+const KEYWORD_FIELDS = ["title", "destination", "origin", "description"];
+
+/** Escapes LIKE wildcards so user input is matched literally. */
+const escapeLike = (value) => value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+
+/** Sequelize condition matching [q] (case-insensitive) on any text field. */
+const keywordCondition = (q) => {
+  const keyword = typeof q === "string" ? q.trim() : "";
+  if (!keyword) return null;
+  const pattern = `%${escapeLike(keyword)}%`;
+  return {
+    [Op.or]: KEYWORD_FIELDS.map((f) => ({ [f]: { [Op.iLike]: pattern } })),
+  };
+};
+
+/** Overlap: trip.start <= to AND trip.end >= from (either bound optional). */
+const dateOverlapConditions = (from, to) => {
+  const conditions = [];
+  if (to) {
+    conditions.push({
+      startDate: { [Op.lte]: new Date(`${to}T23:59:59.999Z`) },
+    });
+  }
+  if (from) {
+    conditions.push({
+      endDate: { [Op.gte]: new Date(`${from}T00:00:00.000Z`) },
+    });
+  }
+  return conditions;
+};
+
+const listMine = async (userId, { q } = {}) => {
+  const keyword = keywordCondition(q);
   const memberships = await TripMember.findAll({
     where: { userId, status: "ACTIVE" },
-    include: [{ model: Trip, as: "trip" }],
+    include: [
+      {
+        model: Trip,
+        as: "trip",
+        required: true,
+        ...(keyword ? { where: keyword } : {}),
+      },
+    ],
     order: [[{ model: Trip, as: "trip" }, "createdAt", "DESC"]],
   });
 
@@ -175,12 +216,64 @@ const listMine = async (userId) => {
   return result;
 };
 
-const discover = async () => {
-  const cached = await cacheGet(DISCOVER_KEY);
-  if (cached) return cached;
+/**
+ * Personalises the shared discover list for [userId]:
+ * - drops trips the user organizes or has already joined (ACTIVE member) —
+ *   those live in My Trips;
+ * - keeps trips with a PENDING join request and tags them with
+ *   `joinRequestStatus: "PENDING"` so the client can show "request sent".
+ * Rejected requests are ignored, so the user may request again.
+ */
+const personalizeDiscover = async (trips, userId) => {
+  if (userId == null || trips.length === 0) return trips;
+  const tripIds = trips.map((t) => t.id);
+
+  const [memberships, pendingRequests] = await Promise.all([
+    TripMember.findAll({
+      where: { userId, status: "ACTIVE", tripId: tripIds },
+      attributes: ["tripId"],
+    }),
+    JoinRequest.findAll({
+      where: { userId, status: "PENDING", tripId: tripIds },
+      attributes: ["tripId"],
+    }),
+  ]);
+
+  const joined = new Set(memberships.map((m) => Number(m.tripId)));
+  const pending = new Set(pendingRequests.map((r) => Number(r.tripId)));
+
+  return trips
+    .filter(
+      (t) =>
+        Number(t.organizerId) !== Number(userId) && !joined.has(Number(t.id))
+    )
+    .map((t) => ({
+      ...t,
+      joinRequestStatus: pending.has(Number(t.id)) ? "PENDING" : null,
+    }));
+};
+
+/**
+ * Open trips with free seats that the caller can still join. The unfiltered
+ * list is cached once for everyone; per-user changes are applied after the
+ * cache read so one user's view is never served to another.
+ */
+const discover = async ({ userId, q, from, to } = {}) => {
+  const keyword = keywordCondition(q);
+  const dateConditions = dateOverlapConditions(from, to);
+  const isFiltered = Boolean(keyword) || dateConditions.length > 0;
+
+  // Only the unfiltered list is cached; filtered queries are too varied.
+  if (!isFiltered) {
+    const cached = await cacheGet(DISCOVER_KEY);
+    if (cached) return personalizeDiscover(cached, userId);
+  }
+
+  const and = [...dateConditions];
+  if (keyword) and.push(keyword);
 
   const trips = await Trip.findAll({
-    where: { status: "OPEN" },
+    where: { status: "OPEN", ...(and.length ? { [Op.and]: and } : {}) },
     order: [["createdAt", "DESC"]],
   });
 
@@ -191,8 +284,10 @@ const discover = async () => {
       result.push(toTripDto(trip, memberCount));
     }
   }
-  await cacheSet(DISCOVER_KEY, result, DISCOVER_TTL_SECONDS);
-  return result;
+  if (!isFiltered) {
+    await cacheSet(DISCOVER_KEY, result, DISCOVER_TTL_SECONDS);
+  }
+  return personalizeDiscover(result, userId);
 };
 
 const getTripById = async (tripId) => {
@@ -211,7 +306,10 @@ const createJoinRequest = async ({ tripId, userId, message }) => {
   const trip = await findTripOrThrow(tripId);
 
   if (trip.status !== "OPEN") {
-    throw new AppError("Join requests are only allowed while the trip is OPEN", 409);
+    throw new AppError(
+      "Join requests are only allowed while the trip is OPEN",
+      409
+    );
   }
 
   const memberCount = await countActiveMembers(trip.id);
@@ -304,7 +402,10 @@ const acceptJoinRequest = async ({ tripId, requestId, userId }) => {
     }
 
     if (trip.status !== "OPEN") {
-      throw new AppError("Cannot accept join requests unless the trip is OPEN", 409);
+      throw new AppError(
+        "Cannot accept join requests unless the trip is OPEN",
+        409
+      );
     }
 
     const memberCount = await countActiveMembers(trip.id, t);
@@ -432,10 +533,7 @@ const updateTripStatus = async ({ tripId, userId, status }) => {
 
   const memberCount = await countActiveMembers(trip.id);
   if (status === "STARTED" && memberCount < 2) {
-    throw new AppError(
-      "At least 2 members are required to start a trip",
-      409
-    );
+    throw new AppError("At least 2 members are required to start a trip", 409);
   }
 
   await trip.update({ status });

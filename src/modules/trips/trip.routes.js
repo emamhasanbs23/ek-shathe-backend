@@ -7,6 +7,8 @@ const {
   createTripSchema,
   joinRequestBodySchema,
   listJoinRequestsQuery,
+  discoverTripsQuery,
+  listMineQuery,
   updateStatusSchema,
 } = require("./trip.validation");
 const tripController = require("./trip.controller");
@@ -16,8 +18,16 @@ const router = express.Router();
 router.use(authenticate);
 
 router.post("/", validate({ body: createTripSchema }), tripController.create);
-router.get("/mine", tripController.listMine);
-router.get("/discover", tripController.discover);
+router.get(
+  "/mine",
+  validate({ query: listMineQuery }),
+  tripController.listMine
+);
+router.get(
+  "/discover",
+  validate({ query: discoverTripsQuery }),
+  tripController.discover
+);
 
 router.get(
   "/:tripId",
