@@ -34,6 +34,7 @@ tags:
   - name: Settlements
   - name: Notifications
   - name: Profiles
+  - name: Bookmarks
 paths:
   /api/v1/auth/register:
     post:
@@ -433,6 +434,101 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TripListSuccessEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/bookmarks:
+    get:
+      tags: [Bookmarks]
+      summary: The caller's saved trips, newest bookmark first
+      description: >-
+        Same trip shape as the other lists, plus `bookmarkedAt`. Trips in any
+        status are included, with live status, member count and seats.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Saved trips
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkListSuccessEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/bookmark:
+    put:
+      tags: [Bookmarks]
+      summary: Save a trip (idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: tripId
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkStatusSuccessEnvelope'
+        '200':
+          description: Already saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkStatusSuccessEnvelope'
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [Bookmarks]
+      summary: Remove a saved trip (idempotent)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: tripId
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Removed (or was not saved)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookmarkStatusSuccessEnvelope'
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           description: Unauthorized
           content:
@@ -1817,6 +1913,35 @@ components:
         updatedAt:
           type: string
           format: date-time
+    BookmarkListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Trip'
+              - type: object
+                properties:
+                  bookmarkedAt:
+                    type: string
+                    format: date-time
+    BookmarkStatusSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            tripId:
+              type: integer
+            bookmarked:
+              type: boolean
     NotificationListSuccessEnvelope:
       type: object
       properties:

@@ -892,6 +892,54 @@
           }
         }
       ]
+    },
+    {
+      "name": "Bookmarks",
+      "description": "Per-user saved trips (server-side).",
+      "item": [
+        {
+          "name": "List Bookmarks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/trips/bookmarks",
+            "description": "Saved trips, newest first, with live status/seats and bookmarkedAt."
+          }
+        },
+        {
+          "name": "Save Trip",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/bookmark",
+            "description": "Idempotent: 201 when newly saved, 200 if already saved. 404 if the trip doesn't exist."
+          }
+        },
+        {
+          "name": "Remove Saved Trip",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/bookmark",
+            "description": "Idempotent: 200 even if it wasn't saved."
+          }
+        }
+      ]
     }
   ]
 }

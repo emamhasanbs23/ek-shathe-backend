@@ -605,6 +605,9 @@ const completeTrip = async ({ tripId, userId }) => {
 };
 
 module.exports = {
+  // Shared with the bookmarks module so saved trips use the same shape.
+  toTripDto,
+  countActiveMembers,
   createTrip,
   listMine,
   discover,
