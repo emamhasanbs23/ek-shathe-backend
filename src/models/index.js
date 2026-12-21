@@ -10,6 +10,7 @@ const SettlementSnapshot = require("./settlementSnapshot.model");
 const Settlement = require("./settlement.model");
 const SettlementPayment = require("./settlementPayment.model");
 const Notification = require("./notification.model");
+const { OtpCode, OTP_PURPOSES } = require("./otpCode.model");
 
 User.hasMany(RefreshToken, {
   foreignKey: "userId",
@@ -77,6 +78,13 @@ Notification.belongsTo(User, { foreignKey: "userId", as: "user" });
 Trip.hasMany(Notification, { foreignKey: "tripId", as: "notifications" });
 Notification.belongsTo(Trip, { foreignKey: "tripId", as: "trip" });
 
+User.hasMany(OtpCode, {
+  foreignKey: "userId",
+  as: "otpCodes",
+  onDelete: "CASCADE",
+});
+OtpCode.belongsTo(User, { foreignKey: "userId", as: "user" });
+
 module.exports = {
   sequelize,
   User,
@@ -90,4 +98,6 @@ module.exports = {
   Settlement,
   SettlementPayment,
   Notification,
+  OtpCode,
+  OTP_PURPOSES,
 };

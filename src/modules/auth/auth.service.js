@@ -8,6 +8,12 @@ const {
   verifyRefreshToken,
 } = require("../../utils/jwt.util");
 const { hashToken } = require("../../utils/tokenHash.util");
+const otp = require("./otp.service");
+const {
+  generatePasswordResetToken,
+  verifyPasswordResetToken,
+  passwordFingerprint,
+} = require("../../utils/passwordResetToken.util");
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
@@ -15,6 +21,7 @@ const toPublicUser = (user) => ({
   id: user.id,
   name: user.name,
   email: user.email,
+  emailVerified: Boolean(user.emailVerifiedAt),
 });
 
 const persistRefreshToken = async (user, refreshToken) => {
@@ -50,7 +57,10 @@ const register = async ({ name, email, password }) => {
     passwordHash,
   });
 
-  return { user: toPublicUser(user) };
+  // A failed enqueue doesn't undo signup: the app can call resend.
+  const emailSent = await otp.issueVerificationCode(user);
+
+  return { user: toPublicUser(user), verificationRequired: true, emailSent };
 };
 
 const login = async ({ email, password }) => {
@@ -65,7 +75,69 @@ const login = async ({ email, password }) => {
     throw new AppError("Invalid email or password", 401);
   }
 
+  // Checked after the password so this can't reveal account state to guessers.
+  if (!user.emailVerifiedAt) {
+    throw new AppError(
+      "Please verify your email before logging in",
+      403,
+      "EMAIL_NOT_VERIFIED"
+    );
+  }
+
   return issueTokenPair(user);
+};
+
+const verifyEmail = async ({ email, code }) => {
+  const user = await otp.verifyEmailCode(normalizeEmail(email), code);
+  const tokens = await issueTokenPair(user);
+  return { user: toPublicUser(user), ...tokens };
+};
+
+const resendVerification = async ({ email }) => {
+  await otp.resendVerificationCode(normalizeEmail(email));
+  return null;
+};
+
+const forgotPassword = async ({ email }) => {
+  await otp.sendPasswordResetCode(normalizeEmail(email));
+  return null;
+};
+
+/** Exchanges a correct reset code for a short-lived reset token. */
+const verifyResetCode = async ({ email, code }) => {
+  const user = await otp.verifyPasswordResetCode(normalizeEmail(email), code);
+  return { resetToken: generatePasswordResetToken(user) };
+};
+
+const invalidResetTokenError = () =>
+  new AppError(
+    "This reset link has expired. Request a new code.",
+    400,
+    "INVALID_RESET_TOKEN"
+  );
+
+/** Sets the new password and signs the user out everywhere. */
+const resetPassword = async ({ resetToken, password }) => {
+  let decoded;
+  try {
+    decoded = verifyPasswordResetToken(resetToken);
+  } catch {
+    throw invalidResetTokenError();
+  }
+
+  const user = await User.findByPk(decoded.sub);
+  // Fingerprint mismatch: the password already changed, so the token is spent.
+  if (!user || decoded.pwf !== passwordFingerprint(user.passwordHash)) {
+    throw invalidResetTokenError();
+  }
+
+  user.passwordHash = await hashPassword(password);
+  await user.save();
+  await RefreshToken.update(
+    { revokedAt: new Date() },
+    { where: { userId: user.id, revokedAt: null } }
+  );
+  return null;
 };
 
 const refresh = async ({ refreshToken }) => {
@@ -119,6 +191,11 @@ const logout = async ({ refreshToken }) => {
 module.exports = {
   register,
   login,
+  verifyEmail,
+  resendVerification,
+  forgotPassword,
+  verifyResetCode,
+  resetPassword,
   refresh,
   logout,
 };

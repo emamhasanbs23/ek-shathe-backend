@@ -27,6 +27,132 @@
           }
         },
         {
+          "name": "Verify Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/verify-email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman.user@example.com\",\n  \"code\": \"123456\"\n}"
+            },
+            "description": "Use the 6-digit code from Mailpit (http://localhost:8025). Returns user + tokens (logs in). Errors carry `code`: INVALID_OTP, OTP_ATTEMPTS_EXCEEDED, EMAIL_ALREADY_VERIFIED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saves tokens into the active environment so Refresh/Logout can reuse them.",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.accessToken) {",
+                  "    pm.environment.set('accessToken', body.data.accessToken);",
+                  "  }",
+                  "  if (body.data && body.data.refreshToken) {",
+                  "    const prev = pm.environment.get('refreshToken');",
+                  "    if (prev) pm.environment.set('previousRefreshToken', prev);",
+                  "    pm.environment.set('refreshToken', body.data.refreshToken);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resend Verification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/resend-verification",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman.user@example.com\"\n}"
+            },
+            "description": "Emails a new code (60s cooldown → 429 OTP_COOLDOWN). Always 200 for unknown/verified emails."
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman.user@example.com\"\n}"
+            },
+            "description": "Step 1: emails a reset code (Mailpit locally). Always 200 for unknown emails; 429 OTP_COOLDOWN within 60s."
+          }
+        },
+        {
+          "name": "Verify Reset Code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/verify-reset-code",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman.user@example.com\",\n  \"code\": \"123456\"\n}"
+            },
+            "description": "Step 2: saves data.resetToken into the environment as {{resetToken}}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.resetToken) pm.environment.set('resetToken', body.data.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resetToken\": \"{{resetToken}}\",\n  \"password\": \"newsecret123\"\n}"
+            },
+            "description": "Step 3: sets the password and revokes all refresh tokens. Token is single-use (400 INVALID_RESET_TOKEN on reuse)."
+          }
+        },
+        {
           "name": "Login",
           "request": {
             "method": "POST",
@@ -41,7 +167,7 @@
               "mode": "raw",
               "raw": "{\n  \"email\": \"postman.user@example.com\",\n  \"password\": \"secret123\"\n}"
             },
-            "description": "Stricter auth rate limit (5 / 15 min). Exceeding returns 429 with RateLimit-* headers."
+            "description": "Stricter auth rate limit (5 / 15 min). Exceeding returns 429 with RateLimit-* headers. Unverified accounts get 403 with code EMAIL_NOT_VERIFIED."
           },
           "event": [
             {
@@ -189,7 +315,7 @@
                   "key": "q",
                   "value": "",
                   "disabled": true,
-                  "description": "Keyword (title, destination, origin, description)"
+                  "description": "Keyword (origin or destination)"
                 }
               ]
             }
@@ -221,13 +347,13 @@
                   "key": "q",
                   "value": "",
                   "disabled": true,
-                  "description": "Keyword (title, destination, origin, description)"
+                  "description": "Keyword (origin or destination)"
                 },
                 {
                   "key": "from",
                   "value": "2027-01-10",
                   "disabled": true,
-                  "description": "YYYY-MM-DD; trips overlapping range"
+                  "description": "YYYY-MM-DD; trips fully inside from..to"
                 },
                 {
                   "key": "to",

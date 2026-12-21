@@ -29,11 +29,13 @@ const errorHandler = (err, req, res, next) => {
   }
 
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
+    const body = {
       success: false,
       message: err.message,
       errors: [],
-    });
+    };
+    if (err.code) body.code = err.code;
+    return res.status(err.statusCode).json(body);
   }
 
   console.error(err);

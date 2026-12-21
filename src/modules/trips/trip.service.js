@@ -161,12 +161,13 @@ const createTrip = async ({
   return dto;
 };
 
-const KEYWORD_FIELDS = ["title", "destination", "origin", "description"];
+// Keyword search covers the route only (source + destination).
+const KEYWORD_FIELDS = ["origin", "destination"];
 
 /** Escapes LIKE wildcards so user input is matched literally. */
 const escapeLike = (value) => value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
-/** Sequelize condition matching [q] (case-insensitive) on any text field. */
+/** Sequelize condition matching [q] (case-insensitive) on origin or destination. */
 const keywordCondition = (q) => {
   const keyword = typeof q === "string" ? q.trim() : "";
   if (!keyword) return null;
@@ -176,17 +177,21 @@ const keywordCondition = (q) => {
   };
 };
 
-/** Overlap: trip.start <= to AND trip.end >= from (either bound optional). */
-const dateOverlapConditions = (from, to) => {
+/**
+ * Containment: the whole trip falls inside the range,
+ * trip.start >= from AND trip.end <= to (both days inclusive, UTC; either
+ * bound optional).
+ */
+const dateRangeConditions = (from, to) => {
   const conditions = [];
-  if (to) {
-    conditions.push({
-      startDate: { [Op.lte]: new Date(`${to}T23:59:59.999Z`) },
-    });
-  }
   if (from) {
     conditions.push({
-      endDate: { [Op.gte]: new Date(`${from}T00:00:00.000Z`) },
+      startDate: { [Op.gte]: new Date(`${from}T00:00:00.000Z`) },
+    });
+  }
+  if (to) {
+    conditions.push({
+      endDate: { [Op.lte]: new Date(`${to}T23:59:59.999Z`) },
     });
   }
   return conditions;
@@ -260,7 +265,7 @@ const personalizeDiscover = async (trips, userId) => {
  */
 const discover = async ({ userId, q, from, to } = {}) => {
   const keyword = keywordCondition(q);
-  const dateConditions = dateOverlapConditions(from, to);
+  const dateConditions = dateRangeConditions(from, to);
   const isFiltered = Boolean(keyword) || dateConditions.length > 0;
 
   // Only the unfiltered list is cached; filtered queries are too varied.

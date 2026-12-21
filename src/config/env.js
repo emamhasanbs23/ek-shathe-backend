@@ -24,6 +24,9 @@ const parseCorsOrigins = (value) => {
     .filter(Boolean);
 };
 
+const parseBool = (value, fallback) =>
+  value === undefined || value === "" ? fallback : value === "true";
+
 const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT) || 5050,
@@ -46,6 +49,27 @@ const env = {
   // Phone-reachable API origin (ngrok). When set, avatar PUTs go through the API
   // instead of a direct S3/LAN URL the device often cannot open.
   publicApiBaseUrl: (process.env.PUBLIC_API_BASE_URL || "").replace(/\/$/, ""),
+  // Outgoing mail. Defaults target Mailpit (docker compose → http://localhost:8025).
+  mail: {
+    host: process.env.SMTP_HOST || "localhost",
+    port: Number(process.env.SMTP_PORT) || 1025,
+    secure: parseBool(process.env.SMTP_SECURE, false),
+    user: process.env.SMTP_USER || "",
+    pass: process.env.SMTP_PASS || "",
+    from: process.env.MAIL_FROM || "Ek-Shathe <no-reply@ek-shathe.local>",
+  },
+  otp: {
+    // HMAC key for stored codes; falls back to the access secret.
+    secret: process.env.OTP_SECRET || process.env.JWT_ACCESS_SECRET,
+    length: 6,
+    ttlMinutes: Number(process.env.OTP_TTL_MINUTES) || 10,
+    maxAttempts: Number(process.env.OTP_MAX_ATTEMPTS) || 5,
+    resendCooldownSeconds:
+      Number(process.env.OTP_RESEND_COOLDOWN_SECONDS) || 60,
+    // How long the reset token from verify-reset-code stays usable.
+    resetTokenTtlMinutes:
+      Number(process.env.PASSWORD_RESET_TOKEN_TTL_MINUTES) || 10,
+  },
   s3: {
     // API → storage (inside Docker: http://host.docker.internal:9000)
     endpoint: process.env.S3_ENDPOINT || "http://localhost:9000",

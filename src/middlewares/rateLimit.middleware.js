@@ -22,4 +22,16 @@ const authLimiter = rateLimit({
   },
 });
 
-module.exports = { generalLimiter, authLimiter };
+// Tighter per-IP cap for OTP verify/resend (on top of per-code attempt limits).
+const otpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many verification attempts. Please try again later.",
+  },
+});
+
+module.exports = { generalLimiter, authLimiter, otpLimiter };

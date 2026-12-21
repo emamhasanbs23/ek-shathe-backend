@@ -28,6 +28,11 @@ User.init(
       allowNull: true,
       field: "avatar_key",
     },
+    emailVerifiedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      field: "email_verified_at",
+    },
     createdAt: {
       type: DataTypes.DATE,
       allowNull: false,

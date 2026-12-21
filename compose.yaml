@@ -37,11 +37,26 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       REDIS_URL: redis://redis:6379
+      # Signup OTP emails: Mailpit (http://localhost:8025) unless .env sets a
+      # real SMTP_HOST (e.g. smtp.gmail.com) to deliver to real inboxes
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  # Local fake inbox: catches every outgoing email (SMTP :1025, web UI :8025)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ek-shathe-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
     restart: unless-stopped
 
   s3:

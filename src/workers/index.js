@@ -5,6 +5,7 @@ const {
   startNotificationWorker,
   scheduleStartingSoonCron,
 } = require("./notification.worker");
+const { startEmailWorker } = require("./email.worker");
 
 const start = async () => {
   try {
@@ -14,6 +15,9 @@ const start = async () => {
     startNotificationWorker();
     await scheduleStartingSoonCron();
     console.log("Notification worker running");
+
+    startEmailWorker();
+    console.log("Email worker running");
   } catch (error) {
     console.error("Unable to start worker:", error);
     process.exit(1);
