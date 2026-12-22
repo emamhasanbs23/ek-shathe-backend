@@ -50,6 +50,26 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # Public tunnel so a physical phone can reach the API.
+  # Needs NGROK_AUTHTOKEN in .env (https://dashboard.ngrok.com/get-started/your-authtoken).
+  # Stop any `ngrok` running on the host first: one domain allows one tunnel.
+  # Request inspector: http://localhost:4040
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: ek-shathe-ngrok
+    command:
+      - http
+      - api:5050
+      - --url=${NGROK_URL:-https://jawed-arrange-bounce.ngrok-free.dev}
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "127.0.0.1:4040:4040"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
   # Local fake inbox: catches every outgoing email (SMTP :1025, web UI :8025)
   mailpit:
     image: axllent/mailpit:latest
