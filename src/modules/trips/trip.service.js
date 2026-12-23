@@ -4,6 +4,7 @@ const {
   Trip,
   TripMember,
   JoinRequest,
+  TripInvitation,
   User,
   SettlementSnapshot,
   Settlement,
@@ -445,6 +446,16 @@ const acceptJoinRequest = async ({ tripId, requestId, userId }) => {
         decidedBy: userId,
       },
       { transaction: t }
+    );
+
+    // An invitation still waiting for this user is moot now that they are in;
+    // leaving it PENDING would keep them on the organizer's "Invited" list.
+    await TripInvitation.update(
+      { status: "ACCEPTED", decidedAt: now },
+      {
+        where: { tripId, invitedUserId: request.userId, status: "PENDING" },
+        transaction: t,
+      }
     );
 
     await member.reload({ include: [userInclude], transaction: t });

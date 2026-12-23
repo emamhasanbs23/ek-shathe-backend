@@ -8,6 +8,7 @@ const { generalLimiter } = require("./middlewares/rateLimit.middleware");
 const authRoutes = require("./modules/auth/auth.routes");
 const tripRoutes = require("./modules/trips/trip.routes");
 const bookmarkRoutes = require("./modules/bookmarks/bookmark.routes");
+const invitationRoutes = require("./modules/invitations/invitation.routes");
 const expenseRoutes = require("./modules/expenses/expense.routes");
 const settlementRoutes = require("./modules/settlements/settlement.routes");
 const notificationRoutes = require("./modules/notifications/notification.routes");
@@ -40,6 +41,7 @@ const createApp = () => {
   setupSwagger(app);
   app.use("/api/v1/auth", authRoutes);
   app.use("/api/v1/trips", bookmarkRoutes);
+  app.use("/api/v1/trips", invitationRoutes);
   app.use("/api/v1/trips", tripRoutes);
   app.use("/api/v1/trips/:tripId", expenseRoutes);
   app.use("/api/v1/trips/:tripId", settlementRoutes);

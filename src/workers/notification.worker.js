@@ -4,6 +4,7 @@ const {
   Trip,
   TripMember,
   Notification,
+  User,
 } = require("../models");
 const {
   QUEUE_NAME,
@@ -43,6 +44,26 @@ const buildCopy = (type, trip, meta = {}) => {
       return {
         title: "Join request rejected",
         body: `Your request to join ${label} was rejected`,
+      };
+    case "INVITATION_RECEIVED":
+      return {
+        title: "Trip invitation",
+        body: `You were invited to join ${label}`,
+      };
+    case "INVITATION_ACCEPTED":
+      return {
+        title: "Invitation accepted",
+        body: `${meta.actorName || "Someone"} accepted your invitation to ${label}`,
+      };
+    case "INVITATION_CANCELLED":
+      return {
+        title: "Invitation withdrawn",
+        body: `Your invitation to join ${label} was withdrawn by the organizer`,
+      };
+    case "INVITATION_DECLINED":
+      return {
+        title: "Invitation declined",
+        body: `${meta.actorName || "Someone"} declined your invitation to ${label}`,
       };
     case "TRIP_STARTED":
       return {
@@ -93,6 +114,11 @@ const resolveRecipientIds = async ({ type, trip, actorUserId, meta }) => {
   switch (type) {
     case "JOIN_REQUESTED":
       return excludeActor([trip.organizerId], actorUserId);
+    case "INVITATION_ACCEPTED":
+    case "INVITATION_DECLINED":
+      return excludeActor([trip.organizerId], actorUserId);
+    case "INVITATION_RECEIVED":
+    case "INVITATION_CANCELLED":
     case "JOIN_ACCEPTED":
     case "JOIN_REJECTED":
     case "PAYMENT_MARKED_PAID":
@@ -128,6 +154,14 @@ const processCreateNotifications = async (job) => {
   });
   if (recipientIds.length === 0) {
     return;
+  }
+
+  if (
+    (type === "INVITATION_ACCEPTED" || type === "INVITATION_DECLINED") &&
+    !meta.actorName
+  ) {
+    const actor = await User.findByPk(actorUserId, { attributes: ["name"] });
+    if (actor) meta.actorName = actor.name;
   }
 
   const copy = buildCopy(type, trip, meta);

@@ -35,6 +35,7 @@ tags:
   - name: Notifications
   - name: Profiles
   - name: Bookmarks
+  - name: Invitations
 paths:
   /api/v1/auth/register:
     post:
@@ -531,6 +532,250 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '401':
           description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/invitable-users:
+    get:
+      tags: [Invitations]
+      summary: Search users to invite (organizer only)
+      description: >-
+        Case-insensitive partial match on name or email (min 2 characters, max
+        20 results). Users already on the trip, or with a pending join request
+        for it, are omitted; users with a pending invitation are returned with
+        `invitationStatus: PENDING`. Emails are masked.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        '200':
+          description: Matching users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitableUserListSuccessEnvelope'
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Not organizer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/invitations:
+    post:
+      tags: [Invitations]
+      summary: Invite a user to the trip (organizer only)
+      description: >-
+        Creates a PENDING invitation and notifies the invitee
+        (`INVITATION_RECEIVED`). The trip must be OPEN with a free seat.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId:
+                  type: integer
+      responses:
+        '201':
+          description: Invitation sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSuccessEnvelope'
+        '400':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Not organizer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip or user not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Trip not open or full, already a member, already invited, or has a pending join request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    get:
+      tags: [Invitations]
+      summary: List invitations for the trip (organizer only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, ACCEPTED, DECLINED, CANCELLED]
+      responses:
+        '200':
+          description: Invitations, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationListSuccessEnvelope'
+        '403':
+          description: Not organizer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/invitations/me:
+    get:
+      tags: [Invitations]
+      summary: The caller's pending invitation to this trip
+      description: Returns null in `data` when there is none.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Pending invitation or null
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSuccessEnvelope'
+        '404':
+          description: Trip not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/invitations/{invitationId}:
+    delete:
+      tags: [Invitations]
+      summary: Cancel a pending invitation (organizer only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSuccessEnvelope'
+        '403':
+          description: Not organizer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Trip or invitation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Invitation is not pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/invitations/{invitationId}/accept:
+    post:
+      tags: [Invitations]
+      summary: Accept an invitation (invitee only) and join the trip
+      description: >-
+        Adds the caller as an ACTIVE MEMBER, resolves any pending join request
+        of theirs for the same trip, and notifies the organizer
+        (`INVITATION_ACCEPTED`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptInvitationSuccessEnvelope'
+        '404':
+          description: Trip or invitation (addressed to the caller) not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Invitation not pending, trip not open, or trip full
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/trips/{tripId}/invitations/{invitationId}/decline:
+    post:
+      tags: [Invitations]
+      summary: Decline an invitation (invitee only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: Declined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationSuccessEnvelope'
+        '404':
+          description: Trip or invitation (addressed to the caller) not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Invitation is not pending
           content:
             application/json:
               schema:
@@ -1265,6 +1510,12 @@ components:
       required: true
       schema:
         type: integer
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema:
+        type: integer
     ExpenseId:
       name: expenseId
       in: path
@@ -1899,6 +2150,10 @@ components:
             - PAYMENT_MARKED_PAID
             - PAYMENT_CONFIRMED
             - TRIP_STARTING_SOON
+            - INVITATION_RECEIVED
+            - INVITATION_ACCEPTED
+            - INVITATION_DECLINED
+            - INVITATION_CANCELLED
         title:
           type: string
         body:
@@ -1928,6 +2183,105 @@ components:
                   bookmarkedAt:
                     type: string
                     format: date-time
+    TripInvitation:
+      type: object
+      properties:
+        id:
+          type: integer
+        tripId:
+          type: integer
+        invitedUserId:
+          type: integer
+        invitedBy:
+          type: integer
+        userName:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [PENDING, ACCEPTED, DECLINED, CANCELLED]
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    InvitationSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/TripInvitation'
+    InvitationListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripInvitation'
+    AcceptInvitationSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          properties:
+            invitation:
+              $ref: '#/components/schemas/TripInvitation'
+            trip:
+              type: object
+              properties:
+                id:
+                  type: integer
+                memberCount:
+                  type: integer
+                seatsLeft:
+                  type: integer
+                capacity:
+                  type: integer
+                status:
+                  type: string
+    InvitableUserListSuccessEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              emailMasked:
+                type: string
+                nullable: true
+              avatarUrl:
+                type: string
+                nullable: true
+              invitationStatus:
+                type: string
+                nullable: true
+                enum: [PENDING]
     BookmarkStatusSuccessEnvelope:
       type: object
       properties:
