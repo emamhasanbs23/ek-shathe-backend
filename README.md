@@ -2,7 +2,7 @@
 
 REST API for **Ek-Shathe** (Bengali: *doing something together*), a trip discovery and shared-expense platform. Users create or discover trips, request to join, record shared expenses during the trip, and settle up at the end with the fewest practical payments.
 
-The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **Cholo-Mile**.
+The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **SafarNama** (formerly Cholo-Mile).
 
 | | |
 |---|---|
@@ -47,11 +47,12 @@ The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **C
 - **Profiles**: view/update name; avatar upload through presigned S3 URLs with a CDN-style public URL.
 - **Trips**: create (the organizer becomes a member automatically), discover open trips with keyword and date-range filters, my trips, trip detail.
 - **Membership**: join requests, organizer accept/reject with capacity enforced under a row lock, member list.
+- **Invitations**: the organizer searches users by name or email (emails masked), invites them, and can withdraw a pending invitation; the invitee accepts (joins under a row lock) or declines. Every step notifies the other side.
 - **Lifecycle**: `OPEN → STARTED → SETTLING → COMPLETED`, or `OPEN → CANCELLED`.
 - **Expenses**: `SHARED` (equal split across chosen members) or `PERSONAL`; edit/delete by the creator or organizer; integer **poisha** money.
 - **Balances**: derived live from the ledger (paid − owed, always zero-sum).
 - **Settlement**: snapshot of balances plus greedy debt simplification into payment instructions; payer marks paid, receiver confirms; the trip completes only when every payment is confirmed.
-- **Notifications**: in-app feed produced by a BullMQ worker for trip events, plus a daily "starting soon" reminder.
+- **Notifications**: in-app feed produced by a BullMQ worker for trip, invitation, expense and payment events, plus a daily "starting soon" reminder.
 - **Bookmarks**: idempotent save/unsave trips.
 
 ---
@@ -59,7 +60,7 @@ The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **C
 ## Architecture
 
 ```
- Flutter app (Cholo-Mile)
+ Flutter app (SafarNama)
         │  HTTPS, Authorization: Bearer <JWT>
         ▼
  ┌───────────────────────── Express API (src/server.js) ─────────────────────────┐
@@ -114,6 +115,7 @@ ek-shathe-backend/
 │   │   ├── auth/               # register, login, OTP, refresh, reset
 │   │   ├── profiles/           # me, avatar upload/confirm, public profile
 │   │   ├── trips/              # trips, join requests, members, status
+│   │   ├── invitations/        # invite picker search, invite, withdraw, accept, decline
 │   │   ├── bookmarks/          # saved trips
 │   │   ├── expenses/           # expenses + balances
 │   │   ├── settlements/        # generate, mark-paid, confirm
@@ -289,6 +291,20 @@ Machine-readable `code` values the app reacts to include `EMAIL_NOT_VERIFIED`, `
 | GET | `/bookmarks` | My saved trips |
 | PUT / DELETE | `/:tripId/bookmark` | Save / unsave (idempotent) |
 
+### Invitations: `/api/v1/trips/:tripId`
+
+Mounted ahead of the trip router (`app.js`), with auth on each route so unrelated `/trips` paths fall through.
+
+| Method | Path | Who |
+|---|---|---|
+| GET | `/invitable-users?q=` | Organizer. Name or email match (min 2 chars, max 20 results); skips members and people with a pending join request; masked emails (`j***@gmail.com`); `invitationStatus: PENDING` for people already invited |
+| POST | `/invitations` | Organizer. Body `{ "userId": 41 }`; trip `OPEN` and not full |
+| GET | `/invitations?status=` | Organizer. `PENDING` / `ACCEPTED` / `DECLINED` / `CANCELLED` |
+| GET | `/invitations/me` | The caller's pending invitation to this trip, or `null` |
+| DELETE | `/invitations/:invitationId` | Organizer withdraws a pending invitation (→ `CANCELLED`) |
+| POST | `/invitations/:invitationId/accept` | Invitee: becomes a member (capacity-locked); returns the invitation + updated seat counts |
+| POST | `/invitations/:invitationId/decline` | Invitee (→ `DECLINED`) |
+
 ### Expenses and balances: `/api/v1/trips/:tripId`
 
 | Method | Path | Notes |
@@ -349,7 +365,11 @@ Create body:
 |---|---|
 | Capacity ≥ 2; `startDate` not before today (UTC); `endDate ≥ startDate`; `origin` required | `trips/trip.validation.js` |
 | Join only while `OPEN`, not full, not already a member, no pending request | `trip.service.js → createJoinRequest` |
-| Accept locks the Trip and JoinRequest rows, re-checks capacity, then creates the member and updates the request atomically | `trip.service.js → acceptJoinRequest` |
+| Accept locks the Trip and JoinRequest rows, re-checks capacity, then creates the member and updates the request atomically; a pending invitation for the same user is marked `ACCEPTED` in the same transaction | `trip.service.js → acceptJoinRequest` |
+| Invite only while `OPEN` and not full; not yourself, not a member, not someone with a pending join request or invitation (409 otherwise) | `invitation.service.js → createInvitation` |
+| At most one `PENDING` invitation per (trip, user), enforced by a partial unique index; a lost race maps to 409 | migration `create-trip-invitations` |
+| Accepting an invitation locks the Trip and invitation rows, re-checks status and capacity, creates the member, and closes any pending join request for that user | `invitation.service.js → acceptInvitation` |
+| Only the organizer lists, invites and withdraws; only the invitee accepts or declines (the row is looked up by `id` **and** `invitedUserId`) | `invitation.service.js` |
 | Start needs ≥ 2 active members; only `OPEN` trips change status | `trip.service.js → updateTripStatus` |
 | Expenses only while `STARTED` and before settlement (ledger lock) | `utils/tripAccess.util.js` |
 | Payer and participants must be active members | `utils/tripAccess.util.js` |
@@ -370,6 +390,7 @@ Create body:
 | `trips` | `organizer_id`, `origin`, `destination`, dates, `capacity`, `status` |
 | `trip_members` | UNIQUE (`trip_id`, `user_id`), `role`, `status`, `joined_at` |
 | `join_requests` | `status` (`PENDING` / `ACCEPTED` / `REJECTED`), `decided_by`, `decided_at` |
+| `trip_invitations` | `trip_id`, `invited_user_id`, `invited_by`, `status` (`PENDING` / `ACCEPTED` / `DECLINED` / `CANCELLED`), `decided_at`; partial UNIQUE (`trip_id`, `invited_user_id`) WHERE `status = 'PENDING'`; index (`invited_user_id`, `status`) |
 | `trip_bookmarks` | UNIQUE (`user_id`, `trip_id`) |
 | `expenses` | `amount` BIGINT, `type`, `paid_by`, `created_by`, `status` |
 | `expense_participants` | UNIQUE (`expense_id`, `user_id`), `share_amount` BIGINT |
@@ -386,9 +407,19 @@ Run with `npm run worker` (or the `worker` service in Compose). Without it, the 
 
 | Queue | Job | Produced by | Effect |
 |---|---|---|---|
-| `notifications` | `create-notifications` | Trip, expense and settlement services, **after commit** | Inserts one `notifications` row per recipient (the actor is excluded) |
+| `notifications` | `create-notifications` | Trip, invitation, expense and settlement services, **after commit** | Inserts one `notifications` row per recipient (the actor is excluded) |
 | `notifications` | `trip-starting-soon-cron` | Repeatable job, daily at 09:00 | Notifies members of `OPEN` trips starting within 24 h |
 | `emails` | `send-otp-code` | `otp.service.js` | Sends the verification / reset code via SMTP |
+
+**Notification types and who receives them** (`workers/notification.worker.js`):
+
+| Type | Recipients |
+|---|---|
+| `JOIN_REQUESTED`, `INVITATION_ACCEPTED`, `INVITATION_DECLINED` | The organizer |
+| `JOIN_ACCEPTED`, `JOIN_REJECTED`, `INVITATION_RECEIVED`, `INVITATION_CANCELLED`, `PAYMENT_MARKED_PAID`, `PAYMENT_CONFIRMED` | One target user (`meta.targetUserId`) |
+| `TRIP_STARTED`, `TRIP_SETTLING`, `TRIP_COMPLETED`, `EXPENSE_CREATED`, `TRIP_STARTING_SOON` | Every active member |
+
+The `type` column is a plain string, so a new type needs worker copy and recipients but no migration.
 
 Notification jobs retry 3 times with exponential backoff. The API's producer connection **fails fast** (no offline queue, 2 s connect timeout, 1.5 s enqueue timeout), so a Redis outage never hangs a request. Notification enqueue failures are logged; OTP enqueue failures return `503 EMAIL_UNAVAILABLE`.
 
@@ -457,7 +488,7 @@ When adding a required column to a populated table: add it as nullable, backfill
 - **Swagger UI**: `GET /api-docs`, generated from `src/docs/openapi.yaml`. Update the YAML with every endpoint change.
 - **Postman**: import `postman/Ek-Shathe-API.postman_collection.json` and `postman/Ek-Shathe.local.postman_environment.json`. Login saves the access token for later requests.
 
-Suggested end-to-end run: register organizer + 2 members → verify each (codes in Mailpit) → organizer creates trip → members join → organizer accepts → start → add shared expenses → balances → generate settlement → payers mark paid → receivers confirm → complete.
+Suggested end-to-end run: register organizer + 2 members → verify each (codes in Mailpit) → organizer creates trip → one member requests to join and the organizer accepts; the organizer invites the other (search `invitable-users`, then `POST /invitations`) and they accept → start → add shared expenses → balances → generate settlement → payers mark paid → receivers confirm → complete.
 
 ---
 
@@ -469,6 +500,7 @@ Suggested end-to-end run: register organizer + 2 members → verify each (codes 
 | Can't connect to Postgres from the host | Use `localhost:5433` (Compose publishes 5433 → 5432) |
 | No OTP email | Start the worker; open Mailpit at http://localhost:8025 |
 | No notifications appear | The worker isn't running, or Redis is down |
+| A code change has no effect in Docker | The `api` and `worker` images bake in the source (no bind mount). Rebuild: `docker compose up -d --build api worker`. A plain restart or `up -d` keeps the old image |
 | Avatar upload fails on a phone | Set `PUBLIC_API_BASE_URL` and `CDN_BASE_URL=<ngrok>/media` |
 | `429 Too Many Requests` while testing | Wait for the 15-minute window or restart the API (in-memory limiter) |
 | `409 Trip ledger is locked after settlement` | Expected: expenses are frozen once settlement is generated |
