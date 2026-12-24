@@ -78,6 +78,37 @@ const balances = async (req, res, next) => {
   }
 };
 
+const createReceiptUploadUrl = async (req, res, next) => {
+  try {
+    const data = await expenseService.createReceiptUploadUrl({
+      tripId: req.params.tripId,
+      userId: req.user.id,
+      contentType: req.body.contentType,
+    });
+    return sendSuccess(res, data, 200);
+  } catch (err) {
+    return next(err);
+  }
+};
+
+/** Signed PUT (no JWT) — body is raw image bytes. */
+const putReceiptUpload = async (req, res, next) => {
+  try {
+    await expenseService.putReceiptObject({
+      objectKey: req.query.objectKey,
+      userId: req.query.userId,
+      tripId: req.params.tripId,
+      exp: req.query.exp,
+      sig: req.query.sig,
+      body: req.body,
+      contentType: req.headers["content-type"],
+    });
+    return res.status(200).end();
+  } catch (err) {
+    return next(err);
+  }
+};
+
 module.exports = {
   create,
   list,
@@ -85,4 +116,6 @@ module.exports = {
   update,
   remove,
   balances,
+  createReceiptUploadUrl,
+  putReceiptUpload,
 };

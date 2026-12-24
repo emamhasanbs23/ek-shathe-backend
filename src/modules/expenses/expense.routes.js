@@ -6,6 +6,7 @@ const {
   expenseIdParams,
   createExpenseSchema,
   updateExpenseSchema,
+  receiptUploadUrlBody,
 } = require("./expense.validation");
 const expenseController = require("./expense.controller");
 
@@ -17,6 +18,12 @@ router.get(
   "/balances",
   validate({ params: tripIdParams }),
   expenseController.balances
+);
+
+router.post(
+  "/expenses/receipt/upload-url",
+  validate({ params: tripIdParams, body: receiptUploadUrlBody }),
+  expenseController.createReceiptUploadUrl
 );
 
 router.post(

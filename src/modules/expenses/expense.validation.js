@@ -10,10 +10,7 @@ const expenseIdParams = Joi.object({
 });
 
 const positiveAmount = Joi.alternatives()
-  .try(
-    Joi.number().integer().positive(),
-    Joi.string().pattern(/^[1-9]\d*$/)
-  )
+  .try(Joi.number().integer().positive(), Joi.string().pattern(/^[1-9]\d*$/))
   .required();
 
 const createExpenseSchema = Joi.object({
@@ -30,7 +27,16 @@ const createExpenseSchema = Joi.object({
     otherwise: Joi.forbidden(),
   }),
   category: Joi.string().trim().max(80).allow("", null),
+  receiptObjectKey: Joi.string().trim().min(1).max(512).allow("", null),
 });
+
+const ALLOWED_RECEIPT_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+const receiptUploadUrlBody = Joi.object({
+  contentType: Joi.string()
+    .valid(...ALLOWED_RECEIPT_CONTENT_TYPES)
+    .required(),
+}).unknown(false);
 
 const updateExpenseSchema = Joi.object({
   title: Joi.string().trim().min(1).max(200),
@@ -51,7 +57,11 @@ const updateExpenseSchema = Joi.object({
     const present = splitKeys.filter((k) => value[k] !== undefined);
     if (present.length === 0) return value;
 
-    if (!value.type || value.amount === undefined || value.paidBy === undefined) {
+    if (
+      !value.type ||
+      value.amount === undefined ||
+      value.paidBy === undefined
+    ) {
       return helpers.message(
         "amount, paidBy, and type are required when changing split fields"
       );
@@ -73,8 +83,10 @@ const updateExpenseSchema = Joi.object({
   });
 
 module.exports = {
+  ALLOWED_RECEIPT_CONTENT_TYPES,
   tripIdParams,
   expenseIdParams,
   createExpenseSchema,
   updateExpenseSchema,
+  receiptUploadUrlBody,
 };

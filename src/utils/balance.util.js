@@ -1,8 +1,4 @@
-const {
-  Expense,
-  ExpenseParticipant,
-  TripMember,
-} = require("../models");
+const { Expense, ExpenseParticipant, TripMember } = require("../models");
 const { toAmountString } = require("./money.util");
 
 const computeTripBalances = async (tripId, transaction) => {

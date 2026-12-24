@@ -23,6 +23,14 @@ info:
     then `POST .../avatar/confirm`). Object keys are stored; `avatarUrl` is
     `${CDN_BASE_URL}/{avatarKey}`. Local S3: `npm run s3:local` (or MinIO Docker).
     Production: point S3_* at AWS and CDN_BASE_URL at CloudFront — same code path.
+
+    Expense receipts (optional): `POST /trips/{tripId}/expenses/receipt/upload-url`,
+    client PUT of the image, then `POST /trips/{tripId}/expenses` with
+    `receiptObjectKey`. Responses expose `receiptUrl`. JPEG/PNG/WebP, max 5 MB.
+
+    Payment proofs (optional): `POST /trips/{tripId}/settlements/{settlementId}/proof/upload-url`,
+    client PUT of the image, then `POST .../mark-paid` with `proofObjectKey`.
+    Payment responses expose `proofUrl`. JPEG/PNG/WebP, max 5 MB.
   version: 1.0.0
 servers:
   - url: http://localhost:5050
@@ -49,36 +57,36 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: "#/components/schemas/RegisterRequest"
             example:
               name: Ada Lovelace
               email: ada@example.com
               password: secret123
       responses:
-        '201':
+        "201":
           description: Registered
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RegisterSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/RegisterSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Email already registered
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/login:
     post:
       tags: [Auth]
@@ -88,41 +96,41 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LoginRequest'
+              $ref: "#/components/schemas/LoginRequest"
             example:
               email: ada@example.com
               password: secret123
       responses:
-        '200':
+        "200":
           description: Authenticated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/AuthSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
           description: Invalid credentials
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
           description: Email not verified yet (`code` is `EMAIL_NOT_VERIFIED`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/verify-email:
     post:
       tags: [Auth]
@@ -136,37 +144,37 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VerifyEmailRequest'
+              $ref: "#/components/schemas/VerifyEmailRequest"
             example:
               email: ada@example.com
-              code: '123456'
+              code: "123456"
       responses:
-        '200':
+        "200":
           description: Verified and logged in
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VerifyEmailSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/VerifyEmailSuccessEnvelope"
+        "400":
           description: >-
             Validation failed, or `code` is `INVALID_OTP` (wrong/expired) or
             `OTP_ATTEMPTS_EXCEEDED` (request a new code)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Already verified (`code` is `EMAIL_ALREADY_VERIFIED`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/resend-verification:
     post:
       tags: [Auth]
@@ -179,36 +187,36 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResendVerificationRequest'
+              $ref: "#/components/schemas/ResendVerificationRequest"
             example:
               email: ada@example.com
       responses:
-        '200':
+        "200":
           description: Code sent (if the account needs one)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogoutSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/LogoutSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: >-
             Rate limited, or `code` is `OTP_COOLDOWN` (wait before resending;
             default 60s)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '503':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
           description: Email queue unavailable (`code` is `EMAIL_UNAVAILABLE`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/forgot-password:
     post:
       tags: [Auth]
@@ -221,34 +229,34 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResendVerificationRequest'
+              $ref: "#/components/schemas/ResendVerificationRequest"
             example:
               email: ada@example.com
       responses:
-        '200':
+        "200":
           description: Code sent (if the account exists)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogoutSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/LogoutSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Rate limited, or `code` is `OTP_COOLDOWN` (default 60s between codes)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '503':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
           description: Email queue unavailable (`code` is `EMAIL_UNAVAILABLE`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/verify-reset-code:
     post:
       tags: [Auth]
@@ -262,29 +270,29 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VerifyEmailRequest'
+              $ref: "#/components/schemas/VerifyEmailRequest"
             example:
               email: ada@example.com
-              code: '123456'
+              code: "123456"
       responses:
-        '200':
+        "200":
           description: Code accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VerifyResetCodeSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/VerifyResetCodeSuccessEnvelope"
+        "400":
           description: Validation failed, or `code` is `INVALID_OTP` / `OTP_ATTEMPTS_EXCEEDED`
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/reset-password:
     post:
       tags: [Auth]
@@ -297,26 +305,26 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ResetPasswordRequest'
+              $ref: "#/components/schemas/ResetPasswordRequest"
       responses:
-        '200':
+        "200":
           description: Password updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogoutSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/LogoutSuccessEnvelope"
+        "400":
           description: Validation failed, or `code` is `INVALID_RESET_TOKEN` (expired or already used)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/refresh:
     post:
       tags: [Auth]
@@ -326,32 +334,32 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RefreshRequest'
+              $ref: "#/components/schemas/RefreshRequest"
       responses:
-        '200':
+        "200":
           description: New token pair
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/AuthSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
           description: Invalid, expired, or reused refresh token
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
           description: Too many requests (rate limit exceeded)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/auth/logout:
     post:
       tags: [Auth]
@@ -361,20 +369,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RefreshRequest'
+              $ref: "#/components/schemas/RefreshRequest"
       responses:
-        '200':
+        "200":
           description: Logged out (idempotent)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LogoutSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/LogoutSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips:
     post:
       tags: [Trips]
@@ -386,7 +394,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateTripRequest'
+              $ref: "#/components/schemas/CreateTripRequest"
             example:
               destination: "Cox's Bazar"
               startDate: "2026-12-10"
@@ -396,24 +404,24 @@ paths:
               description: Optional notes
               origin: Dhaka
       responses:
-        '201':
+        "201":
           description: Trip created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/TripSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/mine:
     get:
       tags: [Trips]
@@ -429,18 +437,18 @@ paths:
             type: string
             maxLength: 100
       responses:
-        '200':
+        "200":
           description: Member trips
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripListSuccessEnvelope'
-        '401':
+                $ref: "#/components/schemas/TripListSuccessEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/bookmarks:
     get:
       tags: [Bookmarks]
@@ -451,18 +459,18 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: Saved trips
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BookmarkListSuccessEnvelope'
-        '401':
+                $ref: "#/components/schemas/BookmarkListSuccessEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/bookmark:
     put:
       tags: [Bookmarks]
@@ -476,36 +484,36 @@ paths:
           schema:
             type: integer
       responses:
-        '201':
+        "201":
           description: Saved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BookmarkStatusSuccessEnvelope'
-        '200':
+                $ref: "#/components/schemas/BookmarkStatusSuccessEnvelope"
+        "200":
           description: Already saved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BookmarkStatusSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/BookmarkStatusSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
     delete:
       tags: [Bookmarks]
       summary: Remove a saved trip (idempotent)
@@ -518,24 +526,24 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        "200":
           description: Removed (or was not saved)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BookmarkStatusSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/BookmarkStatusSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '401':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/invitable-users:
     get:
       tags: [Invitations]
@@ -548,7 +556,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
         - in: query
           name: q
           required: true
@@ -557,30 +565,30 @@ paths:
             minLength: 2
             maxLength: 100
       responses:
-        '200':
+        "200":
           description: Matching users
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitableUserListSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/InvitableUserListSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/invitations:
     post:
       tags: [Invitations]
@@ -591,7 +599,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       requestBody:
         required: true
         content:
@@ -603,67 +611,67 @@ paths:
                 userId:
                   type: integer
       responses:
-        '201':
+        "201":
           description: Invitation sent
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/InvitationSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '403':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip or user not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Trip not open or full, already a member, already invited, or has a pending join request
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
     get:
       tags: [Invitations]
       summary: List invitations for the trip (organizer only)
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
         - in: query
           name: status
           schema:
             type: string
             enum: [PENDING, ACCEPTED, DECLINED, CANCELLED]
       responses:
-        '200':
+        "200":
           description: Invitations, newest first
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationListSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/InvitationListSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/invitations/me:
     get:
       tags: [Invitations]
@@ -672,20 +680,20 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Pending invitation or null
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationSuccessEnvelope'
-        '404':
+                $ref: "#/components/schemas/InvitationSuccessEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/invitations/{invitationId}:
     delete:
       tags: [Invitations]
@@ -693,33 +701,33 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/InvitationId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/InvitationId"
       responses:
-        '200':
+        "200":
           description: Cancelled
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/InvitationSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip or invitation not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Invitation is not pending
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/invitations/{invitationId}/accept:
     post:
       tags: [Invitations]
@@ -731,27 +739,27 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/InvitationId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/InvitationId"
       responses:
-        '200':
+        "200":
           description: Accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AcceptInvitationSuccessEnvelope'
-        '404':
+                $ref: "#/components/schemas/AcceptInvitationSuccessEnvelope"
+        "404":
           description: Trip or invitation (addressed to the caller) not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Invitation not pending, trip not open, or trip full
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/invitations/{invitationId}/decline:
     post:
       tags: [Invitations]
@@ -759,27 +767,27 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/InvitationId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/InvitationId"
       responses:
-        '200':
+        "200":
           description: Declined
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationSuccessEnvelope'
-        '404':
+                $ref: "#/components/schemas/InvitationSuccessEnvelope"
+        "404":
           description: Trip or invitation (addressed to the caller) not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Invitation is not pending
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/discover:
     get:
       tags: [Trips]
@@ -817,18 +825,18 @@ paths:
             type: string
             format: date
       responses:
-        '200':
+        "200":
           description: Discoverable trips
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripListSuccessEnvelope'
-        '401':
+                $ref: "#/components/schemas/TripListSuccessEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}:
     get:
       tags: [Trips]
@@ -836,26 +844,26 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Trip detail
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripSuccessEnvelope'
-        '401':
+                $ref: "#/components/schemas/TripSuccessEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/join-requests:
     post:
       tags: [Trips]
@@ -863,69 +871,69 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/JoinRequestBody'
+              $ref: "#/components/schemas/JoinRequestBody"
       responses:
-        '201':
+        "201":
           description: Join request created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinRequestSuccessEnvelope'
-        '401':
+                $ref: "#/components/schemas/JoinRequestSuccessEnvelope"
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Conflict (full, not OPEN, already member, duplicate pending)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
     get:
       tags: [Trips]
       summary: List join requests (organizer only)
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
         - name: status
           in: query
           schema:
             type: string
             enum: [PENDING, ACCEPTED, REJECTED]
       responses:
-        '200':
+        "200":
           description: Join requests
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinRequestListSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/JoinRequestListSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/join-requests/me:
     get:
       tags: [Trips]
@@ -934,9 +942,9 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: The caller's latest join request, or null
           content:
             application/json:
@@ -948,20 +956,20 @@ paths:
                     example: true
                   data:
                     allOf:
-                      - $ref: '#/components/schemas/JoinRequest'
+                      - $ref: "#/components/schemas/JoinRequest"
                     nullable: true
-        '401':
+        "401":
           description: Unauthorized
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/join-requests/{requestId}/accept:
     post:
       tags: [Trips]
@@ -969,33 +977,33 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/RequestId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/RequestId"
       responses:
-        '200':
+        "200":
           description: Accepted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AcceptJoinSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/AcceptJoinSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip or request not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Conflict
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/join-requests/{requestId}/reject:
     post:
       tags: [Trips]
@@ -1003,33 +1011,33 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/RequestId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/RequestId"
       responses:
-        '200':
+        "200":
           description: Rejected
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinRequestSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/JoinRequestSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '404':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
           description: Trip or request not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Conflict
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/members:
     get:
       tags: [Trips]
@@ -1037,20 +1045,20 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Members
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MemberListSuccessEnvelope'
-        '404':
+                $ref: "#/components/schemas/MemberListSuccessEnvelope"
+        "404":
           description: Trip not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/status:
     patch:
       tags: [Trips]
@@ -1058,32 +1066,32 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateTripStatusRequest'
+              $ref: "#/components/schemas/UpdateTripStatusRequest"
       responses:
-        '200':
+        "200":
           description: Status updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/TripSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Invalid transition, or fewer than 2 members when starting
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/complete:
     post:
       tags: [Trips]
@@ -1091,26 +1099,26 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Trip completed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripSuccessEnvelope'
-        '403':
+                $ref: "#/components/schemas/TripSuccessEnvelope"
+        "403":
           description: Not organizer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '409':
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
           description: Trip not SETTLING or payments not all CONFIRMED
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/balances:
     get:
       tags: [Expenses]
@@ -1118,14 +1126,14 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Balance list
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BalanceListSuccessEnvelope'
+                $ref: "#/components/schemas/BalanceListSuccessEnvelope"
   /api/v1/trips/{tripId}/expenses:
     get:
       tags: [Expenses]
@@ -1133,40 +1141,80 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Expense list
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExpenseListSuccessEnvelope'
+                $ref: "#/components/schemas/ExpenseListSuccessEnvelope"
     post:
       tags: [Expenses]
       summary: Create expense (STARTED + unlocked)
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateExpenseRequest'
+              $ref: "#/components/schemas/CreateExpenseRequest"
       responses:
-        '201':
+        "201":
           description: Created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExpenseSuccessEnvelope'
-        '409':
+                $ref: "#/components/schemas/ExpenseSuccessEnvelope"
+        "409":
           description: Trip not STARTED or ledger locked
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/trips/{tripId}/expenses/receipt/upload-url:
+    post:
+      tags: [Expenses]
+      summary: Get a presigned URL to upload an optional expense receipt
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TripId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType]
+              properties:
+                contentType:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+            example:
+              contentType: image/jpeg
+      responses:
+        "200":
+          description: Presigned PUT details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadUrlSuccessEnvelope"
+        "409":
+          description: Trip not STARTED or ledger locked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Receipt storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/expenses/{expenseId}:
     get:
       tags: [Expenses]
@@ -1174,51 +1222,51 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/ExpenseId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/ExpenseId"
       responses:
-        '200':
+        "200":
           description: Expense detail
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExpenseSuccessEnvelope'
+                $ref: "#/components/schemas/ExpenseSuccessEnvelope"
     patch:
       tags: [Expenses]
       summary: Update expense (creator or organizer)
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/ExpenseId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/ExpenseId"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateExpenseRequest'
+              $ref: "#/components/schemas/UpdateExpenseRequest"
       responses:
-        '200':
+        "200":
           description: Updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExpenseSuccessEnvelope'
+                $ref: "#/components/schemas/ExpenseSuccessEnvelope"
     delete:
       tags: [Expenses]
       summary: Delete expense (creator or organizer)
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/ExpenseId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/ExpenseId"
       responses:
-        '200':
+        "200":
           description: Deleted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/settlements:
     get:
       tags: [Settlements]
@@ -1226,34 +1274,81 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '200':
+        "200":
           description: Snapshot or null
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SettlementSnapshotSuccessEnvelope'
+                $ref: "#/components/schemas/SettlementSnapshotSuccessEnvelope"
     post:
       tags: [Settlements]
       summary: End trip & settle (organizer; STARTED → SETTLING; locks ledger)
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
+        - $ref: "#/components/parameters/TripId"
       responses:
-        '201':
+        "201":
           description: Generated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SettlementSnapshotSuccessEnvelope'
-        '409':
+                $ref: "#/components/schemas/SettlementSnapshotSuccessEnvelope"
+        "409":
           description: Already settled, trip not STARTED, or ledger locked
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/v1/trips/{tripId}/settlements/{settlementId}/proof/upload-url:
+    post:
+      tags: [Settlements]
+      summary: Get a presigned URL to upload an optional payment proof
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/SettlementId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contentType]
+              properties:
+                contentType:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+            example:
+              contentType: image/jpeg
+      responses:
+        "200":
+          description: Presigned PUT details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadUrlSuccessEnvelope"
+        "403":
+          description: Caller is not the assigned payer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Trip not SETTLING or payment not PENDING
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: Payment proof storage unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/trips/{tripId}/settlements/{settlementId}/mark-paid:
     post:
       tags: [Settlements]
@@ -1261,15 +1356,26 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/SettlementId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/SettlementId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                proofObjectKey:
+                  type: string
+                  nullable: true
+                  description: Optional object key from the payment proof upload-url flow
       responses:
-        '200':
+        "200":
           description: Marked paid
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SettlementSuccessEnvelope'
+                $ref: "#/components/schemas/SettlementSuccessEnvelope"
   /api/v1/trips/{tripId}/settlements/{settlementId}/confirm:
     post:
       tags: [Settlements]
@@ -1277,15 +1383,15 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: '#/components/parameters/TripId'
-        - $ref: '#/components/parameters/SettlementId'
+        - $ref: "#/components/parameters/TripId"
+        - $ref: "#/components/parameters/SettlementId"
       responses:
-        '200':
+        "200":
           description: Confirmed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SettlementSuccessEnvelope'
+                $ref: "#/components/schemas/SettlementSuccessEnvelope"
   /api/v1/notifications:
     get:
       tags: [Notifications]
@@ -1307,12 +1413,12 @@ paths:
             minimum: 0
             default: 0
       responses:
-        '200':
+        "200":
           description: Newest first
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationListSuccessEnvelope'
+                $ref: "#/components/schemas/NotificationListSuccessEnvelope"
   /api/v1/notifications/unread-count:
     get:
       tags: [Notifications]
@@ -1320,12 +1426,12 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: Count
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UnreadCountSuccessEnvelope'
+                $ref: "#/components/schemas/UnreadCountSuccessEnvelope"
   /api/v1/notifications/{id}/read:
     post:
       tags: [Notifications]
@@ -1339,18 +1445,18 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        "200":
           description: Updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NotificationSuccessEnvelope'
-        '404':
+                $ref: "#/components/schemas/NotificationSuccessEnvelope"
+        "404":
           description: Not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/notifications/read-all:
     post:
       tags: [Notifications]
@@ -1358,12 +1464,12 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: Updated count
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MarkAllReadSuccessEnvelope'
+                $ref: "#/components/schemas/MarkAllReadSuccessEnvelope"
   /api/v1/profiles/me:
     get:
       tags: [Profiles]
@@ -1371,12 +1477,12 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        '200':
+        "200":
           description: Own profile
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProfileSuccessEnvelope'
+                $ref: "#/components/schemas/ProfileSuccessEnvelope"
     patch:
       tags: [Profiles]
       summary: Update own display name
@@ -1397,18 +1503,18 @@ paths:
             example:
               name: Ada Lovelace
       responses:
-        '200':
+        "200":
           description: Updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProfileSuccessEnvelope'
-        '400':
+                $ref: "#/components/schemas/ProfileSuccessEnvelope"
+        "400":
           description: Validation failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/profiles/me/avatar/upload-url:
     post:
       tags: [Profiles]
@@ -1429,18 +1535,18 @@ paths:
             example:
               contentType: image/jpeg
       responses:
-        '200':
+        "200":
           description: Presigned PUT details
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvatarUploadUrlSuccessEnvelope'
-        '503':
+                $ref: "#/components/schemas/AvatarUploadUrlSuccessEnvelope"
+        "503":
           description: Avatar storage unavailable
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
   /api/v1/profiles/me/avatar/confirm:
     post:
       tags: [Profiles]
@@ -1460,12 +1566,12 @@ paths:
             example:
               objectKey: avatars/1/uuid.jpg
       responses:
-        '200':
+        "200":
           description: Avatar linked to profile
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProfileSuccessEnvelope'
+                $ref: "#/components/schemas/ProfileSuccessEnvelope"
   /api/v1/profiles/{userId}:
     get:
       tags: [Profiles]
@@ -1479,18 +1585,18 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        "200":
           description: Profile (includes email)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProfileSuccessEnvelope'
-        '404':
+                $ref: "#/components/schemas/ProfileSuccessEnvelope"
+        "404":
           description: Not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   securitySchemes:
     bearerAuth:
@@ -1601,7 +1707,7 @@ components:
           type: object
           properties:
             user:
-              $ref: '#/components/schemas/PublicUser'
+              $ref: "#/components/schemas/PublicUser"
             accessToken:
               type: string
             refreshToken:
@@ -1651,7 +1757,7 @@ components:
           type: object
           properties:
             user:
-              $ref: '#/components/schemas/PublicUser'
+              $ref: "#/components/schemas/PublicUser"
             verificationRequired:
               type: boolean
               example: true
@@ -1665,7 +1771,7 @@ components:
           type: boolean
           example: true
         data:
-          $ref: '#/components/schemas/AuthData'
+          $ref: "#/components/schemas/AuthData"
     LogoutSuccessEnvelope:
       type: object
       properties:
@@ -1698,7 +1804,7 @@ components:
         errors:
           type: array
           items:
-            $ref: '#/components/schemas/FieldError'
+            $ref: "#/components/schemas/FieldError"
     CreateTripRequest:
       type: object
       required: [origin, destination, startDate, endDate, capacity]
@@ -1858,7 +1964,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/Trip'
+          $ref: "#/components/schemas/Trip"
     TripListSuccessEnvelope:
       type: object
       properties:
@@ -1868,7 +1974,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/Trip'
+            $ref: "#/components/schemas/Trip"
     JoinRequestSuccessEnvelope:
       type: object
       properties:
@@ -1878,7 +1984,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/JoinRequest'
+          $ref: "#/components/schemas/JoinRequest"
     JoinRequestListSuccessEnvelope:
       type: object
       properties:
@@ -1888,7 +1994,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/JoinRequest'
+            $ref: "#/components/schemas/JoinRequest"
     MemberListSuccessEnvelope:
       type: object
       properties:
@@ -1898,7 +2004,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/TripMember'
+            $ref: "#/components/schemas/TripMember"
     AcceptJoinSuccessEnvelope:
       type: object
       properties:
@@ -1911,9 +2017,9 @@ components:
           type: object
           properties:
             request:
-              $ref: '#/components/schemas/JoinRequest'
+              $ref: "#/components/schemas/JoinRequest"
             member:
-              $ref: '#/components/schemas/TripMember'
+              $ref: "#/components/schemas/TripMember"
             trip:
               type: object
               properties:
@@ -1951,6 +2057,10 @@ components:
         category:
           type: string
           nullable: true
+        receiptObjectKey:
+          type: string
+          nullable: true
+          description: Optional object key from the receipt upload-url flow
     UpdateExpenseRequest:
       type: object
       properties:
@@ -2003,12 +2113,15 @@ components:
         category:
           type: string
           nullable: true
+        receiptUrl:
+          type: string
+          nullable: true
         status:
           type: string
         participants:
           type: array
           items:
-            $ref: '#/components/schemas/ExpenseParticipant'
+            $ref: "#/components/schemas/ExpenseParticipant"
     BalanceRow:
       type: object
       properties:
@@ -2032,6 +2145,9 @@ components:
         status:
           type: string
           enum: [PENDING, MARKED_PAID, CONFIRMED]
+        proofUrl:
+          type: string
+          nullable: true
         markedPaidAt:
           type: string
           format: date-time
@@ -2056,7 +2172,7 @@ components:
         amount:
           type: string
         payment:
-          $ref: '#/components/schemas/SettlementPayment'
+          $ref: "#/components/schemas/SettlementPayment"
     SettlementSnapshot:
       type: object
       properties:
@@ -2071,14 +2187,14 @@ components:
         balances:
           type: array
           items:
-            $ref: '#/components/schemas/BalanceRow'
+            $ref: "#/components/schemas/BalanceRow"
         generatedAt:
           type: string
           format: date-time
         settlements:
           type: array
           items:
-            $ref: '#/components/schemas/Settlement'
+            $ref: "#/components/schemas/Settlement"
         allPaymentsConfirmed:
           type: boolean
     ExpenseSuccessEnvelope:
@@ -2089,7 +2205,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/Expense'
+          $ref: "#/components/schemas/Expense"
     ExpenseListSuccessEnvelope:
       type: object
       properties:
@@ -2098,7 +2214,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/Expense'
+            $ref: "#/components/schemas/Expense"
     BalanceListSuccessEnvelope:
       type: object
       properties:
@@ -2107,7 +2223,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/BalanceRow'
+            $ref: "#/components/schemas/BalanceRow"
     SettlementSnapshotSuccessEnvelope:
       type: object
       properties:
@@ -2118,7 +2234,7 @@ components:
         data:
           nullable: true
           allOf:
-            - $ref: '#/components/schemas/SettlementSnapshot'
+            - $ref: "#/components/schemas/SettlementSnapshot"
     SettlementSuccessEnvelope:
       type: object
       properties:
@@ -2127,7 +2243,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/Settlement'
+          $ref: "#/components/schemas/Settlement"
     Notification:
       type: object
       properties:
@@ -2177,7 +2293,7 @@ components:
           type: array
           items:
             allOf:
-              - $ref: '#/components/schemas/Trip'
+              - $ref: "#/components/schemas/Trip"
               - type: object
                 properties:
                   bookmarkedAt:
@@ -2223,7 +2339,7 @@ components:
         data:
           nullable: true
           allOf:
-            - $ref: '#/components/schemas/TripInvitation'
+            - $ref: "#/components/schemas/TripInvitation"
     InvitationListSuccessEnvelope:
       type: object
       properties:
@@ -2232,7 +2348,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/TripInvitation'
+            $ref: "#/components/schemas/TripInvitation"
     AcceptInvitationSuccessEnvelope:
       type: object
       properties:
@@ -2244,7 +2360,7 @@ components:
           type: object
           properties:
             invitation:
-              $ref: '#/components/schemas/TripInvitation'
+              $ref: "#/components/schemas/TripInvitation"
             trip:
               type: object
               properties:
@@ -2304,7 +2420,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/Notification'
+            $ref: "#/components/schemas/Notification"
     NotificationSuccessEnvelope:
       type: object
       properties:
@@ -2313,7 +2429,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/Notification'
+          $ref: "#/components/schemas/Notification"
     UnreadCountSuccessEnvelope:
       type: object
       properties:
@@ -2362,7 +2478,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/Profile'
+          $ref: "#/components/schemas/Profile"
     AvatarUploadUrl:
       type: object
       properties:
@@ -2380,4 +2496,4 @@ components:
         success:
           type: boolean
         data:
-          $ref: '#/components/schemas/AvatarUploadUrl'
+          $ref: "#/components/schemas/AvatarUploadUrl"

@@ -41,6 +41,12 @@ Expense.init(
       type: DataTypes.STRING(80),
       allowNull: true,
     },
+    receiptKey: {
+      type: DataTypes.STRING(512),
+      allowNull: true,
+      unique: true,
+      field: "receipt_key",
+    },
     status: {
       type: DataTypes.STRING(30),
       allowNull: false,

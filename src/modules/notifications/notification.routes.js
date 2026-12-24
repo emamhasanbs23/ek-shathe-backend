@@ -11,11 +11,7 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get(
-  "/",
-  validate({ query: listQuery }),
-  notificationController.list
-);
+router.get("/", validate({ query: listQuery }), notificationController.list);
 
 router.get("/unread-count", notificationController.unreadCount);
 

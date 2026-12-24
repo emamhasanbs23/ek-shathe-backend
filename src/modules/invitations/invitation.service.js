@@ -140,7 +140,10 @@ const createInvitation = async ({ tripId, userId, invitedUserId }) => {
     throw new AppError("You cannot invite yourself", 409);
   }
   if (trip.status !== "OPEN") {
-    throw new AppError("Invitations are only allowed while the trip is OPEN", 409);
+    throw new AppError(
+      "Invitations are only allowed while the trip is OPEN",
+      409
+    );
   }
 
   const invitee = await User.findByPk(invitedUserId, {

@@ -219,7 +219,15 @@ const confirmAvatar = async ({ userId, objectKey }) => {
 
 /** Stream an object for CDN_BASE_URL=/media/... (ngrok-friendly reads). */
 const getAvatarObject = async (objectKey) => {
-  if (!objectKey || objectKey.includes("..") || !objectKey.startsWith("avatars/")) {
+  if (
+    !objectKey ||
+    objectKey.includes("..") ||
+    !(
+      objectKey.startsWith("avatars/") ||
+      objectKey.startsWith("receipts/") ||
+      objectKey.startsWith("proofs/")
+    )
+  ) {
     throw new AppError("Not found", 404);
   }
   const cfg = getS3Config();

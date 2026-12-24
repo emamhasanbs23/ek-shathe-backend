@@ -1,21 +1,21 @@
 # Ek-Shathe Backend
 
-REST API for **Ek-Shathe** (Bengali: *doing something together*), a trip discovery and shared-expense platform. Users create or discover trips, request to join, record shared expenses during the trip, and settle up at the end with the fewest practical payments.
+REST API for **Ek-Shathe** (Bengali: _doing something together_), a trip discovery and shared-expense platform. Users create or discover trips, request to join, record shared expenses during the trip, and settle up at the end with the fewest practical payments.
 
 The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **SafarNama** (formerly Cholo-Mile).
 
-| | |
-|---|---|
-| Runtime | Node.js 22, JavaScript (CommonJS) |
-| Framework | Express 5 |
-| Database | PostgreSQL 17 + Sequelize 6 (migrations via `sequelize-cli`) |
-| Cache / queues | Redis 7, `redis` client (cache), BullMQ + ioredis (jobs) |
-| Auth | bcrypt, JWT access + rotating refresh tokens, email OTP |
-| Storage | S3 API (`@aws-sdk/client-s3`), local `s3rver` / MinIO in development |
-| Email | Nodemailer → Mailpit locally, any SMTP in production |
-| Security | Helmet, CORS allow-list, `express-rate-limit`, Joi validation |
-| Docs / testing | OpenAPI 3 + Swagger UI at `/api-docs`, Postman collection |
-| Containers | Docker, Docker Compose |
+|                |                                                                      |
+| -------------- | -------------------------------------------------------------------- |
+| Runtime        | Node.js 22, JavaScript (CommonJS)                                    |
+| Framework      | Express 5                                                            |
+| Database       | PostgreSQL 17 + Sequelize 6 (migrations via `sequelize-cli`)         |
+| Cache / queues | Redis 7, `redis` client (cache), BullMQ + ioredis (jobs)             |
+| Auth           | bcrypt, JWT access + rotating refresh tokens, email OTP              |
+| Storage        | S3 API (`@aws-sdk/client-s3`), local `s3rver` / MinIO in development |
+| Email          | Nodemailer → Mailpit locally, any SMTP in production                 |
+| Security       | Helmet, CORS allow-list, `express-rate-limit`, Joi validation        |
+| Docs / testing | OpenAPI 3 + Swagger UI at `/api-docs`, Postman collection            |
+| Containers     | Docker, Docker Compose                                               |
 
 ---
 
@@ -49,7 +49,7 @@ The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **S
 - **Membership**: join requests, organizer accept/reject with capacity enforced under a row lock, member list.
 - **Invitations**: the organizer searches users by name or email (emails masked), invites them, and can withdraw a pending invitation; the invitee accepts (joins under a row lock) or declines. Every step notifies the other side.
 - **Lifecycle**: `OPEN → STARTED → SETTLING → COMPLETED`, or `OPEN → CANCELLED`.
-- **Expenses**: `SHARED` (equal split across chosen members) or `PERSONAL`; edit/delete by the creator or organizer; integer **poisha** money.
+- **Expenses**: `SHARED` (equal split across chosen members) or `PERSONAL`; optional receipt/screenshot upload; edit/delete by the creator or organizer; integer **poisha** money.
 - **Balances**: derived live from the ledger (paid − owed, always zero-sum).
 - **Settlement**: snapshot of balances plus greedy debt simplification into payment instructions; payer marks paid, receiver confirms; the trip completes only when every payment is confirmed.
 - **Notifications**: in-app feed produced by a BullMQ worker for trip, invitation, expense and payment events, plus a daily "starting soon" reminder.
@@ -81,13 +81,13 @@ The Flutter client lives in the sibling repo `ek_shathe_mobile` and ships as **S
 
 **Request layers** (each feature in `src/modules/<feature>/`):
 
-| Layer | Responsibility |
-|---|---|
-| `*.routes.js` | URL + middleware chain (`authenticate`, `validate`, limiter) |
-| `*.validation.js` | Joi schemas for `params` / `query` / `body` |
-| `*.controller.js` | Read the request, call the service, respond with `sendSuccess` |
-| `*.service.js` | Business rules, transactions, row locks, cache invalidation, job enqueue |
-| `src/models` | Sequelize models + associations (`models/index.js`) |
+| Layer             | Responsibility                                                           |
+| ----------------- | ------------------------------------------------------------------------ |
+| `*.routes.js`     | URL + middleware chain (`authenticate`, `validate`, limiter)             |
+| `*.validation.js` | Joi schemas for `params` / `query` / `body`                              |
+| `*.controller.js` | Read the request, call the service, respond with `sendSuccess`           |
+| `*.service.js`    | Business rules, transactions, row locks, cache invalidation, job enqueue |
+| `src/models`      | Sequelize models + associations (`models/index.js`)                      |
 
 **Principles**
 
@@ -154,14 +154,14 @@ npm install                       # for the migration CLI on the host
 npm run migrate                   # runs against Compose Postgres on localhost:5433
 ```
 
-| Service | URL |
-|---|---|
-| API | http://localhost:5050 |
-| Health | http://localhost:5050/health |
-| Swagger UI | http://localhost:5050/api-docs |
-| Mailpit (OTP emails) | http://localhost:8025 |
-| Local S3 | http://localhost:9000 |
-| Postgres (DBeaver, psql) | `localhost:5433` |
+| Service                  | URL                            |
+| ------------------------ | ------------------------------ |
+| API                      | http://localhost:5050          |
+| Health                   | http://localhost:5050/health   |
+| Swagger UI               | http://localhost:5050/api-docs |
+| Mailpit (OTP emails)     | http://localhost:8025          |
+| Local S3                 | http://localhost:9000          |
+| Postgres (DBeaver, psql) | `localhost:5433`               |
 
 Inside Compose the API reaches other services by name (`postgres:5432`, `redis:6379`, `s3:9000`, `mailpit:1025`); `compose.yaml` overrides those variables for you.
 
@@ -194,25 +194,25 @@ Set `PUBLIC_API_BASE_URL` to the ngrok URL and `CDN_BASE_URL` to `<ngrok-url>/me
 
 All configuration is read and validated in `src/config/env.js`. Startup **fails** if any required variable is missing. See `.env.example` for the full list with comments.
 
-| Variable | Required | Default | Purpose |
-|---|---|---|---|
-| `NODE_ENV` | | `development` | Enables SQL logging in development |
-| `PORT` | | `5050` | HTTP port |
-| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | ✅ | | PostgreSQL connection |
-| `POSTGRES_PORT` | | `5433` | Host port published by Compose Postgres |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | ✅ | | Separate HS256 secrets (32+ random chars) |
-| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN` | | `15m` / `7d` | Token lifetimes |
-| `CORS_ORIGINS` | | empty | Comma-separated browser origins (mobile apps ignore CORS) |
-| `REDIS_URL` | | `redis://localhost:6379` | Cache + queues |
-| `S3_ENDPOINT` / `S3_PUBLIC_ENDPOINT` | | `http://localhost:9000` | Server-side vs phone-reachable S3 host |
-| `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` | | s3rver defaults | Object storage |
-| `S3_UPLOAD_EXPIRES_SECONDS` | | `300` | Upload URL lifetime |
-| `PUBLIC_API_BASE_URL` | | empty | When set (ngrok), uploads go through the API |
-| `CDN_BASE_URL` | | `http://localhost:9000/ek-shathe-avatars` | Base for public `avatarUrl` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | | Mailpit | Outgoing email |
-| `OTP_SECRET` | | `JWT_ACCESS_SECRET` | HMAC key for stored OTP codes |
-| `OTP_TTL_MINUTES` / `OTP_MAX_ATTEMPTS` / `OTP_RESEND_COOLDOWN_SECONDS` | | `10` / `5` / `60` | OTP policy |
-| `PASSWORD_RESET_TOKEN_TTL_MINUTES` | | `10` | Reset-token lifetime |
+| Variable                                                                                        | Required | Default                                   | Purpose                                                   |
+| ----------------------------------------------------------------------------------------------- | -------- | ----------------------------------------- | --------------------------------------------------------- |
+| `NODE_ENV`                                                                                      |          | `development`                             | Enables SQL logging in development                        |
+| `PORT`                                                                                          |          | `5050`                                    | HTTP port                                                 |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD`                                   | ✅       |                                           | PostgreSQL connection                                     |
+| `POSTGRES_PORT`                                                                                 |          | `5433`                                    | Host port published by Compose Postgres                   |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`                                                      | ✅       |                                           | Separate HS256 secrets (32+ random chars)                 |
+| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`                                              |          | `15m` / `7d`                              | Token lifetimes                                           |
+| `CORS_ORIGINS`                                                                                  |          | empty                                     | Comma-separated browser origins (mobile apps ignore CORS) |
+| `REDIS_URL`                                                                                     |          | `redis://localhost:6379`                  | Cache + queues                                            |
+| `S3_ENDPOINT` / `S3_PUBLIC_ENDPOINT`                                                            |          | `http://localhost:9000`                   | Server-side vs phone-reachable S3 host                    |
+| `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_FORCE_PATH_STYLE` |          | s3rver defaults                           | Object storage                                            |
+| `S3_UPLOAD_EXPIRES_SECONDS`                                                                     |          | `300`                                     | Upload URL lifetime                                       |
+| `PUBLIC_API_BASE_URL`                                                                           |          | empty                                     | When set (ngrok), uploads go through the API              |
+| `CDN_BASE_URL`                                                                                  |          | `http://localhost:9000/ek-shathe-avatars` | Base for public `avatarUrl`                               |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM`             |          | Mailpit                                   | Outgoing email                                            |
+| `OTP_SECRET`                                                                                    |          | `JWT_ACCESS_SECRET`                       | HMAC key for stored OTP codes                             |
+| `OTP_TTL_MINUTES` / `OTP_MAX_ATTEMPTS` / `OTP_RESEND_COOLDOWN_SECONDS`                          |          | `10` / `5` / `60`                         | OTP policy                                                |
+| `PASSWORD_RESET_TOKEN_TTL_MINUTES`                                                              |          | `10`                                      | Reset-token lifetime                                      |
 
 > Never commit `.env`. Only `.env.example` (placeholders) is tracked.
 
@@ -220,23 +220,23 @@ All configuration is read and validated in `src/config/env.js`. Startup **fails*
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run dev` / `npm run start:dev` | Start the API with nodemon |
-| `npm start` | Start the API (`node src/server.js`) |
-| `npm run worker` | Start the BullMQ workers + daily cron |
-| `npm run migrate` | Apply pending migrations |
-| `npm run migrate:status` | Show applied/pending migrations |
-| `npm run migrate:undo` | Revert the last migration |
-| `npm run migrate:generate -- <name>` | Create a new migration file |
-| `npm run s3:local` | Run local S3 (s3rver) without Docker |
-| `npm run format` / `npm run format:check` | Prettier |
+| Command                                   | What it does                          |
+| ----------------------------------------- | ------------------------------------- |
+| `npm run dev` / `npm run start:dev`       | Start the API with nodemon            |
+| `npm start`                               | Start the API (`node src/server.js`)  |
+| `npm run worker`                          | Start the BullMQ workers + daily cron |
+| `npm run migrate`                         | Apply pending migrations              |
+| `npm run migrate:status`                  | Show applied/pending migrations       |
+| `npm run migrate:undo`                    | Revert the last migration             |
+| `npm run migrate:generate -- <name>`      | Create a new migration file           |
+| `npm run s3:local`                        | Run local S3 (s3rver) without Docker  |
+| `npm run format` / `npm run format:check` | Prettier                              |
 
 ---
 
 ## API overview
 
-Base path: **`/api/v1`**. All routes except auth and the signed avatar PUT need `Authorization: Bearer <accessToken>`.
+Base path: **`/api/v1`**. All routes except auth and the signed avatar/receipt/proof PUTs need `Authorization: Bearer <accessToken>`.
 
 **Response envelope**
 
@@ -249,72 +249,74 @@ Machine-readable `code` values the app reacts to include `EMAIL_NOT_VERIFIED`, `
 
 ### Auth: `/api/v1/auth`
 
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/register` | Creates the user and emails a code. Returns the user, no tokens |
-| POST | `/verify-email` | Correct code → user + tokens |
-| POST | `/resend-verification` | 60 s cooldown; quiet success for unknown emails |
-| POST | `/login` | Tokens. `403 EMAIL_NOT_VERIFIED` if unverified |
-| POST | `/refresh` | Rotates the refresh token; reuse revokes all sessions |
-| POST | `/logout` | Revokes the given refresh token |
-| POST | `/forgot-password` | Emails a reset code |
-| POST | `/verify-reset-code` | Code → short-lived `resetToken` |
-| POST | `/reset-password` | Sets the password, revokes every session |
+| Method | Path                   | Notes                                                           |
+| ------ | ---------------------- | --------------------------------------------------------------- |
+| POST   | `/register`            | Creates the user and emails a code. Returns the user, no tokens |
+| POST   | `/verify-email`        | Correct code → user + tokens                                    |
+| POST   | `/resend-verification` | 60 s cooldown; quiet success for unknown emails                 |
+| POST   | `/login`               | Tokens. `403 EMAIL_NOT_VERIFIED` if unverified                  |
+| POST   | `/refresh`             | Rotates the refresh token; reuse revokes all sessions           |
+| POST   | `/logout`              | Revokes the given refresh token                                 |
+| POST   | `/forgot-password`     | Emails a reset code                                             |
+| POST   | `/verify-reset-code`   | Code → short-lived `resetToken`                                 |
+| POST   | `/reset-password`      | Sets the password, revokes every session                        |
 
 ### Profiles: `/api/v1/profiles`
 
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/me` | Current profile with `avatarUrl` |
-| PATCH | `/me` | Update name |
-| POST | `/me/avatar/upload-url` | `{ contentType }` → `{ uploadUrl, objectKey, publicUrl }` |
-| PUT | `/me/avatar/upload` | HMAC-signed upload (no JWT), max 5 MB, JPEG/PNG/WebP |
-| POST | `/me/avatar/confirm` | Verifies the object exists, saves it to the profile |
-| GET | `/:userId` | Public profile |
+| Method | Path                    | Notes                                                     |
+| ------ | ----------------------- | --------------------------------------------------------- |
+| GET    | `/me`                   | Current profile with `avatarUrl`                          |
+| PATCH  | `/me`                   | Update name                                               |
+| POST   | `/me/avatar/upload-url` | `{ contentType }` → `{ uploadUrl, objectKey, publicUrl }` |
+| PUT    | `/me/avatar/upload`     | HMAC-signed upload (no JWT), max 5 MB, JPEG/PNG/WebP      |
+| POST   | `/me/avatar/confirm`    | Verifies the object exists, saves it to the profile       |
+| GET    | `/:userId`              | Public profile                                            |
 
 ### Trips: `/api/v1/trips`
 
-| Method | Path | Who |
-|---|---|---|
-| POST | `/` | Any user (becomes the organizer) |
-| GET | `/mine?q=` | Trips I'm an active member of |
-| GET | `/discover?q=&from=&to=` | Open trips with free seats that I haven't joined |
-| GET | `/:tripId` | Trip detail (`memberCount`, `seatsLeft`) |
-| POST | `/:tripId/join-requests` | Request to join (`OPEN` and not full) |
-| GET | `/:tripId/join-requests?status=` | Organizer |
-| GET | `/:tripId/join-requests/me` | My latest request |
-| POST | `/:tripId/join-requests/:requestId/accept` | Organizer (capacity-locked) |
-| POST | `/:tripId/join-requests/:requestId/reject` | Organizer |
-| GET | `/:tripId/members` | Active members |
-| PATCH | `/:tripId/status` | Organizer: `STARTED` (≥2 members) or `CANCELLED` |
-| POST | `/:tripId/complete` | Organizer: `SETTLING` → `COMPLETED` once all payments are confirmed |
-| GET | `/bookmarks` | My saved trips |
-| PUT / DELETE | `/:tripId/bookmark` | Save / unsave (idempotent) |
+| Method       | Path                                       | Who                                                                 |
+| ------------ | ------------------------------------------ | ------------------------------------------------------------------- |
+| POST         | `/`                                        | Any user (becomes the organizer)                                    |
+| GET          | `/mine?q=`                                 | Trips I'm an active member of                                       |
+| GET          | `/discover?q=&from=&to=`                   | Open trips with free seats that I haven't joined                    |
+| GET          | `/:tripId`                                 | Trip detail (`memberCount`, `seatsLeft`)                            |
+| POST         | `/:tripId/join-requests`                   | Request to join (`OPEN` and not full)                               |
+| GET          | `/:tripId/join-requests?status=`           | Organizer                                                           |
+| GET          | `/:tripId/join-requests/me`                | My latest request                                                   |
+| POST         | `/:tripId/join-requests/:requestId/accept` | Organizer (capacity-locked)                                         |
+| POST         | `/:tripId/join-requests/:requestId/reject` | Organizer                                                           |
+| GET          | `/:tripId/members`                         | Active members                                                      |
+| PATCH        | `/:tripId/status`                          | Organizer: `STARTED` (≥2 members) or `CANCELLED`                    |
+| POST         | `/:tripId/complete`                        | Organizer: `SETTLING` → `COMPLETED` once all payments are confirmed |
+| GET          | `/bookmarks`                               | My saved trips                                                      |
+| PUT / DELETE | `/:tripId/bookmark`                        | Save / unsave (idempotent)                                          |
 
 ### Invitations: `/api/v1/trips/:tripId`
 
 Mounted ahead of the trip router (`app.js`), with auth on each route so unrelated `/trips` paths fall through.
 
-| Method | Path | Who |
-|---|---|---|
-| GET | `/invitable-users?q=` | Organizer. Name or email match (min 2 chars, max 20 results); skips members and people with a pending join request; masked emails (`j***@gmail.com`); `invitationStatus: PENDING` for people already invited |
-| POST | `/invitations` | Organizer. Body `{ "userId": 41 }`; trip `OPEN` and not full |
-| GET | `/invitations?status=` | Organizer. `PENDING` / `ACCEPTED` / `DECLINED` / `CANCELLED` |
-| GET | `/invitations/me` | The caller's pending invitation to this trip, or `null` |
-| DELETE | `/invitations/:invitationId` | Organizer withdraws a pending invitation (→ `CANCELLED`) |
-| POST | `/invitations/:invitationId/accept` | Invitee: becomes a member (capacity-locked); returns the invitation + updated seat counts |
-| POST | `/invitations/:invitationId/decline` | Invitee (→ `DECLINED`) |
+| Method | Path                                 | Who                                                                                                                                                                                                          |
+| ------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/invitable-users?q=`                | Organizer. Name or email match (min 2 chars, max 20 results); skips members and people with a pending join request; masked emails (`j***@gmail.com`); `invitationStatus: PENDING` for people already invited |
+| POST   | `/invitations`                       | Organizer. Body `{ "userId": 41 }`; trip `OPEN` and not full                                                                                                                                                 |
+| GET    | `/invitations?status=`               | Organizer. `PENDING` / `ACCEPTED` / `DECLINED` / `CANCELLED`                                                                                                                                                 |
+| GET    | `/invitations/me`                    | The caller's pending invitation to this trip, or `null`                                                                                                                                                      |
+| DELETE | `/invitations/:invitationId`         | Organizer withdraws a pending invitation (→ `CANCELLED`)                                                                                                                                                     |
+| POST   | `/invitations/:invitationId/accept`  | Invitee: becomes a member (capacity-locked); returns the invitation + updated seat counts                                                                                                                    |
+| POST   | `/invitations/:invitationId/decline` | Invitee (→ `DECLINED`)                                                                                                                                                                                       |
 
 ### Expenses and balances: `/api/v1/trips/:tripId`
 
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/expenses` | Active member, trip `STARTED`, ledger unlocked |
-| GET | `/expenses` | Active members |
-| GET | `/expenses/:expenseId` | Active members |
-| PATCH | `/expenses/:expenseId` | Creator or organizer; changing the split needs `amount`, `paidBy`, `type` |
-| DELETE | `/expenses/:expenseId` | Creator or organizer |
-| GET | `/balances` | `totalPaid`, `totalOwed`, `net` per member |
+| Method | Path                   | Notes                                                                     |
+| ------ | ---------------------- | ------------------------------------------------------------------------- |
+| POST   | `/expenses`                      | Active member, trip `STARTED`, ledger unlocked. Optional `receiptObjectKey` |
+| POST   | `/expenses/receipt/upload-url`   | `{ contentType }` → `{ uploadUrl, objectKey, publicUrl }`                   |
+| PUT    | `/expenses/receipt/upload`       | HMAC-signed upload (no JWT), max 5 MB, JPEG/PNG/WebP                        |
+| GET    | `/expenses`                      | Active members; includes `receiptUrl` when a receipt was attached           |
+| GET    | `/expenses/:expenseId`           | Active members                                                              |
+| PATCH  | `/expenses/:expenseId`           | Creator or organizer; changing the split needs `amount`, `paidBy`, `type`   |
+| DELETE | `/expenses/:expenseId`           | Creator or organizer                                                        |
+| GET    | `/balances`                      | `totalPaid`, `totalOwed`, `net` per member                                  |
 
 Create body:
 
@@ -325,79 +327,84 @@ Create body:
   "paidBy": 7,
   "type": "SHARED",
   "participantUserIds": [7, 9, 12],
-  "category": "Food"
+  "category": "Food",
+  "receiptObjectKey": "receipts/3/7/uuid.jpg"
 }
 ```
 
 `amount` is in **poisha**: `"150000"` = ৳1,500.00.
 
+Receipts are optional. Upload first (`POST .../expenses/receipt/upload-url`, then PUT the bytes), then pass the returned `objectKey` as `receiptObjectKey` when creating the expense. Omit it to create an expense with no picture. Responses expose `receiptUrl = CDN_BASE_URL + "/" + receipt_key`.
+
 ### Settlements: `/api/v1/trips/:tripId`
 
-| Method | Path | Who |
-|---|---|---|
-| POST | `/settlements` | Organizer, trip `STARTED` → snapshot + transfers, trip → `SETTLING` |
-| GET | `/settlements` | Active members (`null` if none yet) |
-| POST | `/settlements/:settlementId/mark-paid` | Assigned payer: `PENDING → MARKED_PAID` |
-| POST | `/settlements/:settlementId/confirm` | Assigned receiver: `MARKED_PAID → CONFIRMED` |
+| Method | Path                                   | Who                                                                 |
+| ------ | -------------------------------------- | ------------------------------------------------------------------- |
+| POST   | `/settlements`                         | Organizer, trip `STARTED` → snapshot + transfers, trip → `SETTLING` |
+| GET    | `/settlements`                         | Active members (`null` if none yet)                                 |
+| POST   | `/settlements/:settlementId/proof/upload-url` | Assigned payer; `{ contentType }` → `{ uploadUrl, objectKey, publicUrl }` |
+| PUT    | `/settlements/:settlementId/proof/upload`     | HMAC-signed upload (no JWT), max 5 MB, JPEG/PNG/WebP                      |
+| POST   | `/settlements/:settlementId/mark-paid`        | Assigned payer: `PENDING → MARKED_PAID`. Optional `{ proofObjectKey }`    |
+| POST   | `/settlements/:settlementId/confirm`          | Assigned receiver: `MARKED_PAID → CONFIRMED`                              |
 
 ### Notifications: `/api/v1/notifications`
 
-| Method | Path |
-|---|---|
-| GET | `/?limit=50&offset=0` |
-| GET | `/unread-count` |
-| POST | `/:id/read` |
-| POST | `/read-all` |
+| Method | Path                  |
+| ------ | --------------------- |
+| GET    | `/?limit=50&offset=0` |
+| GET    | `/unread-count`       |
+| POST   | `/:id/read`           |
+| POST   | `/read-all`           |
 
 ### Other
 
-| Method | Path | |
-|---|---|---|
-| GET | `/health` | Liveness |
-| GET | `/api-docs` | Swagger UI |
-| GET | `/media/*` | Streams avatar objects (local CDN stand-in) |
+| Method | Path        |                                             |
+| ------ | ----------- | ------------------------------------------- |
+| GET    | `/health`   | Liveness                                    |
+| GET    | `/api-docs` | Swagger UI                                  |
+| GET    | `/media/*`  | Streams avatar, receipt, and payment-proof objects (local CDN stand-in) |
 
 ---
 
 ## Domain rules
 
-| Rule | Where |
-|---|---|
-| Capacity ≥ 2; `startDate` not before today (UTC); `endDate ≥ startDate`; `origin` required | `trips/trip.validation.js` |
-| Join only while `OPEN`, not full, not already a member, no pending request | `trip.service.js → createJoinRequest` |
-| Accept locks the Trip and JoinRequest rows, re-checks capacity, then creates the member and updates the request atomically; a pending invitation for the same user is marked `ACCEPTED` in the same transaction | `trip.service.js → acceptJoinRequest` |
-| Invite only while `OPEN` and not full; not yourself, not a member, not someone with a pending join request or invitation (409 otherwise) | `invitation.service.js → createInvitation` |
-| At most one `PENDING` invitation per (trip, user), enforced by a partial unique index; a lost race maps to 409 | migration `create-trip-invitations` |
-| Accepting an invitation locks the Trip and invitation rows, re-checks status and capacity, creates the member, and closes any pending join request for that user | `invitation.service.js → acceptInvitation` |
-| Only the organizer lists, invites and withdraws; only the invitee accepts or declines (the row is looked up by `id` **and** `invitedUserId`) | `invitation.service.js` |
-| Start needs ≥ 2 active members; only `OPEN` trips change status | `trip.service.js → updateTripStatus` |
-| Expenses only while `STARTED` and before settlement (ledger lock) | `utils/tripAccess.util.js` |
-| Payer and participants must be active members | `utils/tripAccess.util.js` |
-| Equal split: remainder poisha go to the lowest user IDs, so shares always sum exactly | `utils/money.util.js → equalSplitShares` |
-| Balances: `net = paid − owed`; the sum is always 0 | `utils/balance.util.js` |
-| Transfers: greedy match of largest debtor ↔ largest creditor | `settlement.service.js → buildTransfers` |
-| Complete only when every payment is `CONFIRMED` | `trip.service.js → completeTrip` |
+| Rule                                                                                                                                                                                                            | Where                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Capacity ≥ 2; `startDate` not before today (UTC); `endDate ≥ startDate`; `origin` required                                                                                                                      | `trips/trip.validation.js`                 |
+| Join only while `OPEN`, not full, not already a member, no pending request                                                                                                                                      | `trip.service.js → createJoinRequest`      |
+| Accept locks the Trip and JoinRequest rows, re-checks capacity, then creates the member and updates the request atomically; a pending invitation for the same user is marked `ACCEPTED` in the same transaction | `trip.service.js → acceptJoinRequest`      |
+| Invite only while `OPEN` and not full; not yourself, not a member, not someone with a pending join request or invitation (409 otherwise)                                                                        | `invitation.service.js → createInvitation` |
+| At most one `PENDING` invitation per (trip, user), enforced by a partial unique index; a lost race maps to 409                                                                                                  | migration `create-trip-invitations`        |
+| Accepting an invitation locks the Trip and invitation rows, re-checks status and capacity, creates the member, and closes any pending join request for that user                                                | `invitation.service.js → acceptInvitation` |
+| Only the organizer lists, invites and withdraws; only the invitee accepts or declines (the row is looked up by `id` **and** `invitedUserId`)                                                                    | `invitation.service.js`                    |
+| Start needs ≥ 2 active members; only `OPEN` trips change status                                                                                                                                                 | `trip.service.js → updateTripStatus`       |
+| Expenses only while `STARTED` and before settlement (ledger lock)                                                                                                                                               | `utils/tripAccess.util.js`                 |
+| Payer and participants must be active members                                                                                                                                                                   | `utils/tripAccess.util.js`                 |
+| Equal split: remainder poisha go to the lowest user IDs, so shares always sum exactly                                                                                                                           | `utils/money.util.js → equalSplitShares`   |
+| Balances: `net = paid − owed`; the sum is always 0                                                                                                                                                              | `utils/balance.util.js`                    |
+| Transfers: greedy match of largest debtor ↔ largest creditor                                                                                                                                                    | `settlement.service.js → buildTransfers`   |
+| Complete only when every payment is `CONFIRMED`                                                                                                                                                                 | `trip.service.js → completeTrip`           |
 
 ---
 
 ## Data model
 
-| Table | Key columns / constraints |
-|---|---|
-| `users` | `email` UNIQUE, `passwordHash`, `avatar_key`, `email_verified_at` |
-| `refresh_tokens` | `tokenHash` UNIQUE (SHA-256), `expiresAt`, `revokedAt` |
-| `otp_codes` | UNIQUE (`user_id`, `purpose`), HMAC `code_hash`, `attempts`, `expires_at` |
-| `trips` | `organizer_id`, `origin`, `destination`, dates, `capacity`, `status` |
-| `trip_members` | UNIQUE (`trip_id`, `user_id`), `role`, `status`, `joined_at` |
-| `join_requests` | `status` (`PENDING` / `ACCEPTED` / `REJECTED`), `decided_by`, `decided_at` |
-| `trip_invitations` | `trip_id`, `invited_user_id`, `invited_by`, `status` (`PENDING` / `ACCEPTED` / `DECLINED` / `CANCELLED`), `decided_at`; partial UNIQUE (`trip_id`, `invited_user_id`) WHERE `status = 'PENDING'`; index (`invited_user_id`, `status`) |
-| `trip_bookmarks` | UNIQUE (`user_id`, `trip_id`) |
-| `expenses` | `amount` BIGINT, `type`, `paid_by`, `created_by`, `status` |
-| `expense_participants` | UNIQUE (`expense_id`, `user_id`), `share_amount` BIGINT |
-| `settlement_snapshots` | `balances_json`, `generated_by`, `status` |
-| `settlements` | `from_user_id`, `to_user_id`, `amount` BIGINT |
-| `settlement_payments` | `settlement_id` UNIQUE, `status`, `marked_paid_at`, `confirmed_at` |
-| `notifications` | indexes (`user_id`, `createdAt`) and (`user_id`, `read_at`) |
+| Table                  | Key columns / constraints                                                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                | `email` UNIQUE, `passwordHash`, `avatar_key`, `email_verified_at`                                                                                                                                                                     |
+| `refresh_tokens`       | `tokenHash` UNIQUE (SHA-256), `expiresAt`, `revokedAt`                                                                                                                                                                                |
+| `otp_codes`            | UNIQUE (`user_id`, `purpose`), HMAC `code_hash`, `attempts`, `expires_at`                                                                                                                                                             |
+| `trips`                | `organizer_id`, `origin`, `destination`, dates, `capacity`, `status`                                                                                                                                                                  |
+| `trip_members`         | UNIQUE (`trip_id`, `user_id`), `role`, `status`, `joined_at`                                                                                                                                                                          |
+| `join_requests`        | `status` (`PENDING` / `ACCEPTED` / `REJECTED`), `decided_by`, `decided_at`                                                                                                                                                            |
+| `trip_invitations`     | `trip_id`, `invited_user_id`, `invited_by`, `status` (`PENDING` / `ACCEPTED` / `DECLINED` / `CANCELLED`), `decided_at`; partial UNIQUE (`trip_id`, `invited_user_id`) WHERE `status = 'PENDING'`; index (`invited_user_id`, `status`) |
+| `trip_bookmarks`       | UNIQUE (`user_id`, `trip_id`)                                                                                                                                                                                                         |
+| `expenses`             | `amount` BIGINT, `type`, `paid_by`, `created_by`, `status`, optional `receipt_key`                                                                                                                                                     |
+| `expense_participants` | UNIQUE (`expense_id`, `user_id`), `share_amount` BIGINT                                                                                                                                                                               |
+| `settlement_snapshots` | `balances_json`, `generated_by`, `status`                                                                                                                                                                                             |
+| `settlements`          | `from_user_id`, `to_user_id`, `amount` BIGINT                                                                                                                                                                                         |
+| `settlement_payments`  | `settlement_id` UNIQUE, `status`, `marked_paid_at`, `confirmed_at`, optional `proof_key`                                                                                                                                               |
+| `notifications`        | indexes (`user_id`, `createdAt`) and (`user_id`, `read_at`)                                                                                                                                                                           |
 
 ---
 
@@ -405,19 +412,19 @@ Create body:
 
 Run with `npm run worker` (or the `worker` service in Compose). Without it, the API still works, but no notifications are created and no OTP emails are sent.
 
-| Queue | Job | Produced by | Effect |
-|---|---|---|---|
-| `notifications` | `create-notifications` | Trip, invitation, expense and settlement services, **after commit** | Inserts one `notifications` row per recipient (the actor is excluded) |
-| `notifications` | `trip-starting-soon-cron` | Repeatable job, daily at 09:00 | Notifies members of `OPEN` trips starting within 24 h |
-| `emails` | `send-otp-code` | `otp.service.js` | Sends the verification / reset code via SMTP |
+| Queue           | Job                       | Produced by                                                         | Effect                                                                |
+| --------------- | ------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `notifications` | `create-notifications`    | Trip, invitation, expense and settlement services, **after commit** | Inserts one `notifications` row per recipient (the actor is excluded) |
+| `notifications` | `trip-starting-soon-cron` | Repeatable job, daily at 09:00                                      | Notifies members of `OPEN` trips starting within 24 h                 |
+| `emails`        | `send-otp-code`           | `otp.service.js`                                                    | Sends the verification / reset code via SMTP                          |
 
 **Notification types and who receives them** (`workers/notification.worker.js`):
 
-| Type | Recipients |
-|---|---|
-| `JOIN_REQUESTED`, `INVITATION_ACCEPTED`, `INVITATION_DECLINED` | The organizer |
+| Type                                                                                                                        | Recipients                            |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `JOIN_REQUESTED`, `INVITATION_ACCEPTED`, `INVITATION_DECLINED`                                                              | The organizer                         |
 | `JOIN_ACCEPTED`, `JOIN_REJECTED`, `INVITATION_RECEIVED`, `INVITATION_CANCELLED`, `PAYMENT_MARKED_PAID`, `PAYMENT_CONFIRMED` | One target user (`meta.targetUserId`) |
-| `TRIP_STARTED`, `TRIP_SETTLING`, `TRIP_COMPLETED`, `EXPENSE_CREATED`, `TRIP_STARTING_SOON` | Every active member |
+| `TRIP_STARTED`, `TRIP_SETTLING`, `TRIP_COMPLETED`, `EXPENSE_CREATED`, `TRIP_STARTING_SOON`                                  | Every active member                   |
 
 The `type` column is a plain string, so a new type needs worker copy and recipients but no migration.
 
@@ -434,11 +441,11 @@ Notification jobs retry 3 times with exponential backoff. The API's producer con
 - **Authorization**: organizer/member/payer/receiver checks in services; child resources are always looked up within their trip (IDOR protection).
 - **Hardening**: Helmet, CORS allow-list, JSON limit 100 kB, `trust proxy = 1`, rate limits:
 
-| Limiter | Scope | Limit |
-|---|---|---|
-| general | all `/api` | 100 / 15 min / IP |
-| auth | register, login, refresh, reset-password | 50 / 15 min / IP |
-| otp | verify-email, resend, forgot-password, verify-reset-code | 15 / 15 min / IP |
+| Limiter | Scope                                                    | Limit             |
+| ------- | -------------------------------------------------------- | ----------------- |
+| general | all `/api`                                               | 100 / 15 min / IP |
+| auth    | register, login, refresh, reset-password                 | 50 / 15 min / IP  |
+| otp     | verify-email, resend, forgot-password, verify-reset-code | 15 / 15 min / IP  |
 
 - **Errors**: unexpected errors return a generic 500; no stack traces or SQL reach the client.
 
@@ -448,10 +455,10 @@ Notification jobs retry 3 times with exponential backoff. The API's producer con
 
 Cache-aside on Redis (`src/utils/cache.util.js`). The API runs normally without Redis.
 
-| Key | TTL | Invalidated by |
-|---|---|---|
-| `trip:<id>` | 300 s | create, accept, status change, settle, complete |
-| `trips:discover:open` | 60 s | same as above |
+| Key                   | TTL   | Invalidated by                                  |
+| --------------------- | ----- | ----------------------------------------------- |
+| `trip:<id>`           | 300 s | create, accept, status change, settle, complete |
+| `trips:discover:open` | 60 s  | same as above                                   |
 
 Only the unfiltered discover list is cached; per-user filtering is applied after the read. Balances, settlements and payments are **never** cached.
 
@@ -463,6 +470,8 @@ Only the unfiltered discover list is cached; per-user filtering is applied after
 2. The client `PUT`s the image to `uploadUrl`. This is a presigned S3 URL, or, when `PUBLIC_API_BASE_URL` is set, an HMAC-signed API endpoint that writes to S3.
 3. `POST /profiles/me/avatar/confirm` → the API checks the object with `HeadObject` and stores `avatar_key`.
 4. Responses expose `avatarUrl = CDN_BASE_URL + "/" + avatar_key`.
+
+Expense receipts use the same storage path with keys `receipts/<tripId>/<userId>/<uuid>.<ext>`. The picture is optional: create the expense without `receiptObjectKey` when the user skips the upload.
 
 Moving to AWS: set real S3 credentials and region, point `CDN_BASE_URL` at CloudFront, and clear `PUBLIC_API_BASE_URL`. See `ek-shathe-ai-context/docs/superpowers/specs/2026-12-17-s3-cdn-learning-notes.md`.
 
@@ -494,16 +503,16 @@ Suggested end-to-end run: register organizer + 2 members → verify each (codes 
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---|---|
-| `Missing required environment variable` on boot | Copy `.env.example` to `.env` and fill the required values |
-| Can't connect to Postgres from the host | Use `localhost:5433` (Compose publishes 5433 → 5432) |
-| No OTP email | Start the worker; open Mailpit at http://localhost:8025 |
-| No notifications appear | The worker isn't running, or Redis is down |
-| A code change has no effect in Docker | The `api` and `worker` images bake in the source (no bind mount). Rebuild: `docker compose up -d --build api worker`. A plain restart or `up -d` keeps the old image |
-| Avatar upload fails on a phone | Set `PUBLIC_API_BASE_URL` and `CDN_BASE_URL=<ngrok>/media` |
-| `429 Too Many Requests` while testing | Wait for the 15-minute window or restart the API (in-memory limiter) |
-| `409 Trip ledger is locked after settlement` | Expected: expenses are frozen once settlement is generated |
+| Symptom                                         | Fix                                                                                                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Missing required environment variable` on boot | Copy `.env.example` to `.env` and fill the required values                                                                                                           |
+| Can't connect to Postgres from the host         | Use `localhost:5433` (Compose publishes 5433 → 5432)                                                                                                                 |
+| No OTP email                                    | Start the worker; open Mailpit at http://localhost:8025                                                                                                              |
+| No notifications appear                         | The worker isn't running, or Redis is down                                                                                                                           |
+| A code change has no effect in Docker           | The `api` and `worker` images bake in the source (no bind mount). Rebuild: `docker compose up -d --build api worker`. A plain restart or `up -d` keeps the old image |
+| Avatar upload fails on a phone                  | Set `PUBLIC_API_BASE_URL` and `CDN_BASE_URL=<ngrok>/media`                                                                                                           |
+| `429 Too Many Requests` while testing           | Wait for the 15-minute window or restart the API (in-memory limiter)                                                                                                 |
+| `409 Trip ledger is locked after settlement`    | Expected: expenses are frozen once settlement is generated                                                                                                           |
 
 ---
 

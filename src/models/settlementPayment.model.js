@@ -30,6 +30,12 @@ SettlementPayment.init(
       allowNull: true,
       field: "marked_paid_at",
     },
+    proofKey: {
+      type: DataTypes.STRING(512),
+      allowNull: true,
+      unique: true,
+      field: "proof_key",
+    },
     confirmedAt: {
       type: DataTypes.DATE,
       allowNull: true,

@@ -4,6 +4,8 @@ const { authenticate } = require("../../middlewares/auth.middleware");
 const {
   tripIdParams,
   settlementIdParams,
+  proofUploadUrlBody,
+  markPaidBody,
 } = require("./settlement.validation");
 const settlementController = require("./settlement.controller");
 
@@ -24,8 +26,18 @@ router.get(
 );
 
 router.post(
+  "/settlements/:settlementId/proof/upload-url",
+  validate({ params: settlementIdParams, body: proofUploadUrlBody }),
+  settlementController.createProofUploadUrl
+);
+
+router.post(
   "/settlements/:settlementId/mark-paid",
-  validate({ params: settlementIdParams }),
+  (req, res, next) => {
+    if (req.body == null) req.body = {};
+    return next();
+  },
+  validate({ params: settlementIdParams, body: markPaidBody }),
   settlementController.markPaid
 );
 

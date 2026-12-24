@@ -1,15 +1,7 @@
 const { Worker, Queue } = require("bullmq");
 const { Op } = require("sequelize");
-const {
-  Trip,
-  TripMember,
-  Notification,
-  User,
-} = require("../models");
-const {
-  QUEUE_NAME,
-  redisConnection,
-} = require("../queues/notification.queue");
+const { Trip, TripMember, Notification, User } = require("../models");
+const { QUEUE_NAME, redisConnection } = require("../queues/notification.queue");
 
 const tripLabel = (trip) =>
   trip.title || trip.destination || `Trip #${trip.id}`;
@@ -204,9 +196,7 @@ const enqueueStartingSoonReminders = async () => {
         meta: {},
       });
     }
-    console.log(
-      `Enqueued TRIP_STARTING_SOON for ${trips.length} trip(s)`
-    );
+    console.log(`Enqueued TRIP_STARTING_SOON for ${trips.length} trip(s)`);
   } finally {
     await queue.close();
   }

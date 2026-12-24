@@ -65,15 +65,18 @@ const getS3PublicClient = () => {
   return publicClient;
 };
 
-const buildAvatarUrl = (avatarKey) => {
-  if (!avatarKey) return null;
+const buildPublicUrl = (objectKey) => {
+  if (!objectKey) return null;
   const { cdnBaseUrl } = getS3Config();
-  return `${cdnBaseUrl}/${avatarKey}`;
+  return `${cdnBaseUrl}/${objectKey}`;
 };
+
+const buildAvatarUrl = buildPublicUrl;
 
 module.exports = {
   getS3Config,
   getS3Client,
   getS3PublicClient,
   buildAvatarUrl,
+  buildPublicUrl,
 };

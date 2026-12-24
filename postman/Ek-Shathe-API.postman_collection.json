@@ -301,15 +301,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/trips/mine?q=",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "trips",
-                "mine"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trips", "mine"],
               "query": [
                 {
                   "key": "q",
@@ -333,15 +326,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/api/v1/trips/discover?q=&from=&to=",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "trips",
-                "discover"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "trips", "discover"],
               "query": [
                 {
                   "key": "q",
@@ -528,6 +514,44 @@
           }
         },
         {
+          "name": "Create Receipt Upload URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contentType\": \"image/jpeg\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/expenses/receipt/upload-url"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data) {",
+                  "    pm.environment.set('receiptUploadUrl', body.data.uploadUrl || '');",
+                  "    pm.environment.set('receiptObjectKey', body.data.objectKey || '');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Create Shared Expense",
           "request": {
             "method": "POST",
@@ -690,6 +714,44 @@
           }
         },
         {
+          "name": "Create Payment Proof Upload URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contentType\": \"image/jpeg\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/settlements/{{settlementId}}/proof/upload-url"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data) {",
+                  "    pm.environment.set('proofUploadUrl', body.data.uploadUrl || '');",
+                  "    pm.environment.set('proofObjectKey', body.data.objectKey || '');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Mark Paid",
           "request": {
             "method": "POST",
@@ -703,7 +765,11 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/settlements/{{settlementId}}/mark-paid"
+            "url": "{{baseUrl}}/api/v1/trips/{{tripId}}/settlements/{{settlementId}}/mark-paid",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
           }
         },
         {

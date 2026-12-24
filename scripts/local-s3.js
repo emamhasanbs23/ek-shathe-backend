@@ -28,9 +28,7 @@ server
   .then(() => {
     console.log(`Local S3 (s3rver) listening on http://localhost:${port}`);
     console.log(`Bucket: ${bucket}`);
-    console.log(
-      `CDN_BASE_URL example: http://localhost:${port}/${bucket}`
-    );
+    console.log(`CDN_BASE_URL example: http://localhost:${port}/${bucket}`);
   })
   .catch((err) => {
     console.error("Failed to start local S3:", err);
